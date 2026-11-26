@@ -1,0 +1,715 @@
+{
+  "tool": {
+    "name": "ripplerack",
+    "version": "<version>"
+  },
+  "datacenter": {
+    "name": "mini-datacenter",
+    "description": "Two racks running an e-commerce order analytics stack."
+  },
+  "nodes": [
+    {
+      "id": "rack-a",
+      "kind": "rack",
+      "layer": 0,
+      "row": 0,
+      "details": {
+        "powerCapacityKw": 2.8
+      }
+    },
+    {
+      "id": "srv-a1",
+      "kind": "server",
+      "layer": 1,
+      "row": 1,
+      "details": {
+        "rack": "rack-a",
+        "cpuCores": 32.0,
+        "memoryGb": 128.0,
+        "powerKw": 1.2
+      }
+    },
+    {
+      "id": "postgres",
+      "kind": "service",
+      "layer": 2,
+      "row": 1,
+      "details": {
+        "server": "srv-a1",
+        "rack": "rack-a",
+        "cpuCores": 12.0,
+        "memoryGb": 48.0,
+        "description": "Primary OLTP database"
+      }
+    },
+    {
+      "id": "kafka",
+      "kind": "service",
+      "layer": 2,
+      "row": 0,
+      "details": {
+        "server": "srv-a1",
+        "rack": "rack-a",
+        "cpuCores": 8.0,
+        "memoryGb": 32.0,
+        "description": "Event broker"
+      }
+    },
+    {
+      "id": "srv-a2",
+      "kind": "server",
+      "layer": 1,
+      "row": 0,
+      "details": {
+        "rack": "rack-a",
+        "cpuCores": 16.0,
+        "memoryGb": 64.0,
+        "powerKw": 0.8
+      }
+    },
+    {
+      "id": "spark",
+      "kind": "service",
+      "layer": 3,
+      "row": 0,
+      "details": {
+        "server": "srv-a2",
+        "rack": "rack-a",
+        "cpuCores": 12.0,
+        "memoryGb": 40.0,
+        "description": "Batch processing cluster"
+      }
+    },
+    {
+      "id": "rack-b",
+      "kind": "rack",
+      "layer": 0,
+      "row": 1,
+      "details": {
+        "powerCapacityKw": 4.0
+      }
+    },
+    {
+      "id": "srv-b1",
+      "kind": "server",
+      "layer": 1,
+      "row": 2,
+      "details": {
+        "rack": "rack-b",
+        "cpuCores": 24.0,
+        "memoryGb": 96.0,
+        "powerKw": 1.0
+      }
+    },
+    {
+      "id": "api",
+      "kind": "service",
+      "layer": 5,
+      "row": 1,
+      "details": {
+        "server": "srv-b1",
+        "rack": "rack-b",
+        "cpuCores": 6.0,
+        "memoryGb": 16.0,
+        "description": "Public REST API"
+      }
+    },
+    {
+      "id": "dashboard",
+      "kind": "service",
+      "layer": 6,
+      "row": 0,
+      "details": {
+        "server": "srv-b1",
+        "rack": "rack-b",
+        "cpuCores": 4.0,
+        "memoryGb": 8.0,
+        "description": "BI dashboards"
+      }
+    },
+    {
+      "id": "orders-ingest",
+      "kind": "pipeline",
+      "layer": 3,
+      "row": 1,
+      "details": {
+        "runsOn": "kafka",
+        "schema": {
+          "name": "orders",
+          "version": "1.2.0",
+          "fields": [
+            {
+              "name": "order_id",
+              "type": "integer",
+              "nullable": false,
+              "description": ""
+            },
+            {
+              "name": "customer_id",
+              "type": "integer",
+              "nullable": false,
+              "description": ""
+            },
+            {
+              "name": "amount",
+              "type": "float",
+              "nullable": false,
+              "description": "Order total in original currency"
+            },
+            {
+              "name": "currency",
+              "type": "string",
+              "nullable": false,
+              "description": ""
+            },
+            {
+              "name": "created_at",
+              "type": "timestamp",
+              "nullable": false,
+              "description": ""
+            },
+            {
+              "name": "coupon_code",
+              "type": "string",
+              "nullable": true,
+              "description": ""
+            }
+          ]
+        },
+        "inputs": [],
+        "flow": {
+          "arrival": 400.0,
+          "throughput": 500.0,
+          "latency": 2.0,
+          "outputRatio": null
+        }
+      }
+    },
+    {
+      "id": "orders-enriched",
+      "kind": "pipeline",
+      "layer": 4,
+      "row": 0,
+      "details": {
+        "runsOn": "spark",
+        "schema": {
+          "name": "orders_enriched",
+          "version": "1.0.0",
+          "fields": [
+            {
+              "name": "order_id",
+              "type": "integer",
+              "nullable": false,
+              "description": ""
+            },
+            {
+              "name": "customer_segment",
+              "type": "string",
+              "nullable": false,
+              "description": ""
+            },
+            {
+              "name": "amount_eur",
+              "type": "float",
+              "nullable": false,
+              "description": ""
+            },
+            {
+              "name": "created_date",
+              "type": "date",
+              "nullable": false,
+              "description": ""
+            }
+          ]
+        },
+        "inputs": [
+          {
+            "pipeline": "orders-ingest",
+            "fields": [
+              "order_id",
+              "customer_id",
+              "amount",
+              "currency",
+              "created_at"
+            ]
+          }
+        ],
+        "flow": {
+          "arrival": null,
+          "throughput": 450.0,
+          "latency": 30.0,
+          "outputRatio": null
+        }
+      }
+    },
+    {
+      "id": "revenue-daily",
+      "kind": "pipeline",
+      "layer": 5,
+      "row": 0,
+      "details": {
+        "runsOn": "spark",
+        "schema": {
+          "name": "revenue_daily",
+          "version": "2.1.0",
+          "fields": [
+            {
+              "name": "day",
+              "type": "date",
+              "nullable": false,
+              "description": ""
+            },
+            {
+              "name": "customer_segment",
+              "type": "string",
+              "nullable": false,
+              "description": ""
+            },
+            {
+              "name": "revenue_eur",
+              "type": "float",
+              "nullable": false,
+              "description": ""
+            }
+          ]
+        },
+        "inputs": [
+          {
+            "pipeline": "orders-enriched",
+            "fields": [
+              "customer_segment",
+              "amount_eur",
+              "created_date"
+            ]
+          }
+        ],
+        "flow": {
+          "arrival": null,
+          "throughput": 600.0,
+          "latency": 300.0,
+          "outputRatio": 0.001
+        }
+      }
+    },
+    {
+      "id": "customer-360",
+      "kind": "pipeline",
+      "layer": 4,
+      "row": 1,
+      "details": {
+        "runsOn": "postgres",
+        "schema": {
+          "name": "customer_profile",
+          "version": "0.4.0",
+          "fields": [
+            {
+              "name": "customer_id",
+              "type": "integer",
+              "nullable": false,
+              "description": ""
+            },
+            {
+              "name": "lifetime_orders",
+              "type": "integer",
+              "nullable": false,
+              "description": ""
+            },
+            {
+              "name": "last_coupon",
+              "type": "string",
+              "nullable": true,
+              "description": ""
+            }
+          ]
+        },
+        "inputs": [
+          {
+            "pipeline": "orders-ingest",
+            "fields": null
+          }
+        ],
+        "flow": {
+          "arrival": null,
+          "throughput": 800.0,
+          "latency": 5.0,
+          "outputRatio": null
+        }
+      }
+    }
+  ],
+  "edges": [
+    [
+      0,
+      1,
+      "hosts"
+    ],
+    [
+      0,
+      4,
+      "hosts"
+    ],
+    [
+      1,
+      2,
+      "hosts"
+    ],
+    [
+      1,
+      3,
+      "hosts"
+    ],
+    [
+      2,
+      13,
+      "runs"
+    ],
+    [
+      2,
+      8,
+      "runtime"
+    ],
+    [
+      3,
+      10,
+      "runs"
+    ],
+    [
+      3,
+      5,
+      "network"
+    ],
+    [
+      4,
+      5,
+      "hosts"
+    ],
+    [
+      5,
+      11,
+      "runs"
+    ],
+    [
+      5,
+      12,
+      "runs"
+    ],
+    [
+      6,
+      7,
+      "hosts"
+    ],
+    [
+      7,
+      8,
+      "hosts"
+    ],
+    [
+      7,
+      9,
+      "hosts"
+    ],
+    [
+      10,
+      11,
+      "feeds"
+    ],
+    [
+      10,
+      13,
+      "feeds"
+    ],
+    [
+      11,
+      12,
+      "feeds"
+    ],
+    [
+      12,
+      9,
+      "data"
+    ],
+    [
+      13,
+      8,
+      "data"
+    ]
+  ],
+  "impact": [
+    [
+      [
+        1,
+        1,
+        0
+      ],
+      [
+        4,
+        1,
+        0
+      ],
+      [
+        3,
+        2,
+        1
+      ],
+      [
+        2,
+        2,
+        1
+      ],
+      [
+        5,
+        2,
+        4
+      ],
+      [
+        8,
+        3,
+        2
+      ],
+      [
+        13,
+        3,
+        2
+      ],
+      [
+        11,
+        3,
+        5
+      ],
+      [
+        10,
+        3,
+        3
+      ],
+      [
+        12,
+        3,
+        5
+      ],
+      [
+        9,
+        4,
+        12
+      ]
+    ],
+    [
+      [
+        3,
+        1,
+        1
+      ],
+      [
+        2,
+        1,
+        1
+      ],
+      [
+        8,
+        2,
+        2
+      ],
+      [
+        13,
+        2,
+        2
+      ],
+      [
+        10,
+        2,
+        3
+      ],
+      [
+        5,
+        2,
+        3
+      ],
+      [
+        11,
+        3,
+        10
+      ],
+      [
+        12,
+        3,
+        5
+      ],
+      [
+        9,
+        4,
+        12
+      ]
+    ],
+    [
+      [
+        8,
+        1,
+        2
+      ],
+      [
+        13,
+        1,
+        2
+      ]
+    ],
+    [
+      [
+        10,
+        1,
+        3
+      ],
+      [
+        5,
+        1,
+        3
+      ],
+      [
+        13,
+        2,
+        10
+      ],
+      [
+        11,
+        2,
+        10
+      ],
+      [
+        12,
+        2,
+        5
+      ],
+      [
+        8,
+        3,
+        13
+      ],
+      [
+        9,
+        3,
+        12
+      ]
+    ],
+    [
+      [
+        5,
+        1,
+        4
+      ],
+      [
+        11,
+        2,
+        5
+      ],
+      [
+        12,
+        2,
+        5
+      ],
+      [
+        9,
+        3,
+        12
+      ]
+    ],
+    [
+      [
+        11,
+        1,
+        5
+      ],
+      [
+        12,
+        1,
+        5
+      ],
+      [
+        9,
+        2,
+        12
+      ]
+    ],
+    [
+      [
+        7,
+        1,
+        6
+      ],
+      [
+        8,
+        2,
+        7
+      ],
+      [
+        9,
+        2,
+        7
+      ]
+    ],
+    [
+      [
+        8,
+        1,
+        7
+      ],
+      [
+        9,
+        1,
+        7
+      ]
+    ],
+    [],
+    [],
+    [
+      [
+        13,
+        1,
+        10
+      ],
+      [
+        11,
+        1,
+        10
+      ],
+      [
+        8,
+        2,
+        13
+      ],
+      [
+        12,
+        2,
+        11
+      ],
+      [
+        9,
+        3,
+        12
+      ]
+    ],
+    [
+      [
+        12,
+        1,
+        11
+      ],
+      [
+        9,
+        2,
+        12
+      ]
+    ],
+    [
+      [
+        9,
+        1,
+        12
+      ]
+    ],
+    [
+      [
+        8,
+        1,
+        13
+      ]
+    ]
+  ]
+}
