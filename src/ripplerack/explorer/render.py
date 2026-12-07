@@ -22,7 +22,7 @@ from ripplerack.graph import NodeKind
 from ripplerack.parser import LoadedDatacenter
 
 # The files of ``assets/js/``, in the order they are joined into the one program of the page.
-JS_FILES: tuple[str, ...] = ("app.js",)
+JS_FILES: tuple[str, ...] = ("model.js", "graph.js", "panel.js", "controls.js", "app.js")
 
 PROJECT_URL = "https://github.com/IzanVil/RippleRack"
 
