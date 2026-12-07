@@ -129,6 +129,21 @@ def test_without_javascript_every_component_is_listed(mini_dc: LoadedDatacenter)
     assert all(f">{node}<" in fallback for node in mini_dc.graph.nodes)
 
 
+def test_without_javascript_each_component_reads_as_sentences(mini_dc: LoadedDatacenter) -> None:
+    assert (
+        "<li><code>kafka</code>. Event broker. Depends on <code>srv-a1</code>. "
+        "Used by <code>orders-ingest</code>, <code>spark</code>.</li>"
+    ) in _fallback(to_html(mini_dc))
+
+
+def test_a_description_that_ends_with_a_period_gets_no_second_one() -> None:
+    def ends_with_a_period(data: dict[str, Any]) -> None:
+        server_of(data, "srv-a1")["services"][0]["description"] = "Primary database."
+
+    fallback = _fallback(to_html(load_variant(ends_with_a_period)))
+    assert "Primary database. Depends on" in fallback
+
+
 def test_a_datacenter_with_one_empty_rack_renders() -> None:
     tiny = parse_datacenter({"name": "tiny", "racks": [{"id": "r", "power_capacity_kw": 1}]})
     assert ">r<" in _fallback(to_html(tiny))

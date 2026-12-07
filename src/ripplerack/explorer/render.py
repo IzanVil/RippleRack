@@ -86,15 +86,16 @@ def fallback_html(data: dict[str, Any]) -> str:
 
 
 def _fallback_item(node: dict[str, Any], depends_on: list[str], used_by: list[str]) -> str:
+    """One component as short sentences: its id, its description and its direct neighbours."""
     parts = [f"<code>{html.escape(node['id'])}</code>"]
-    description = node["details"].get("description")
+    description = (node["details"].get("description") or "").rstrip(".")
     if description:
         parts.append(html.escape(description))
     if depends_on:
-        parts.append("depends on " + _code_list(depends_on))
+        parts.append("Depends on " + _code_list(depends_on))
     if used_by:
-        parts.append("used by " + _code_list(used_by))
-    return "<li>" + ". ".join(parts) + "</li>"
+        parts.append("Used by " + _code_list(used_by))
+    return "<li>" + ". ".join(parts) + ".</li>"
 
 
 def _code_list(ids: list[str]) -> str:
