@@ -274,11 +274,12 @@ In words:
   `double`, `real` and `money` are `float`. A `DECIMAL` or `NUMERIC` is an `integer` when its
   scale is 0, written (`numeric(12, 0)`) or not (`numeric(12)`, `NUMBER(38)`), and a `float`
   otherwise, with decimals or without a precision. `boolean` and `bit(1)` are `boolean`, and so
-  is `tinyint(1)` in `mysql`. Text, `uuid`, bytes (`bytea`, `blob`, `binary`), `time`,
-  `interval`, network types (`inet`, `cidr`, `macaddr`), `xml`, `enum` and `set` are `string`.
+  is `tinyint(1)` in `mysql`. Text, `uuid`, bytes (`bytea`, `blob`, `binary`, the `hashtype` of
+  Exasol), `time`, `interval`, network types (`inet`, `cidr`, `macaddr`), `xml`, `enum` and `set`
+  are `string`.
   A `date` is `date`, and a `timestamp` or a `datetime`, with or without a time zone, is
   `timestamp`. `json`, `jsonb`, `variant`, `object`, `struct`, `map` and every array are `json`.
-  There are 87 plain types besides those that depend on their parameters; a test fails when the
+  There are 88 plain types besides those that depend on their parameters; a test fails when the
   parser learns one that is not decided.
 * **Enums.** An `enum('a', 'b')` in the column, and a type that the file creates with
   `CREATE TYPE ... AS ENUM` and a column uses (before or after the table), are `string` with

@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   no threshold catches; a demand of zero now stays zero under any load, as it already did for the
   pipelines, so those servers and racks are `overloaded`, and a server with nothing running uses
   nothing.
+- The SQL importer reads the `HASHTYPE` of Exasol, a type that sqlglot adds in 30.35, as a
+  `string`, like a `uuid`. The minimum sqlglot is now 30.35, and the lock is on 30.35.0.
 
 ### Changed
 
