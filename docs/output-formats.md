@@ -4,8 +4,9 @@ RippleRack prints human-friendly tables by default. For CI and other tooling, th
 commands below can emit **JSON** instead. This page is the reference for that JSON:
 its conventions, its stability guarantees, the error documents and the exit codes. The
 graph can also be drawn as a [Mermaid diagram](#mermaid), with or without the impact of
-a change highlighted, and `diff` and `impact` can write a [Markdown report](#markdown) to
-paste in the comment of a pull request. [RippleRack in CI](ci.md) puts them to work.
+a change highlighted, or written as an [HTML page](#html-page) to explore in a browser, and
+`diff` and `impact` can write a [Markdown report](#markdown) to paste in the comment of a
+pull request. [RippleRack in CI](ci.md) puts them to work.
 
 | command                                   | JSON                               |
 |-------------------------------------------|------------------------------------|
@@ -516,6 +517,33 @@ envelope, so it has **no** `schemaVersion`, and it follows the same key style:
 * `edges[].relation` is `hosts`, `runs`, `feeds`, `runtime`, `data` or `network`.
   Edges point in the direction an impact propagates.
 * Attribute values are strings.
+
+## HTML page
+
+`ripplerack graph FILE -F html -o datacenter.html` writes the graph as one page to open in a
+browser. Without `-o` it prints the page, like the other formats of `graph`.
+
+* **What it shows.** The graph by layers, with one outline per kind: racks square, servers
+  rounded, services as pills and pipelines as hexagons. Arrows point the way an impact
+  travels, and the explicit `dependencies` of the file are dashed.
+* **Selecting a component**, with a click, from the list or with its id at the end of the
+  address (`datacenter.html#kafka`), marks what goes down with it, with the distance of each
+  component, and what it depends on; the rest steps back. The panel says what the component
+  is, where it runs, its numbers or its schema, what it depends on, and what goes down with
+  it by distance, each with the path from the component. That blast radius is the one
+  `impact` computes: it is written into the page, which does not compute its own.
+* **The keyboard.** The list of components is the way in: Tab reaches it, Enter selects and
+  Escape clears the selection. The search by id narrows the list (Enter picks the first
+  match), and the filters hide a kind in the list and in the graph.
+* **Self-contained.** The data, the style and the program are inside the file, and its
+  Content-Security-Policy allows nothing else: it opens without a network, from disk or as an
+  artifact of a CI run, and loads no fonts, scripts or analytics. Light and dark follow the
+  system.
+* **Without JavaScript** the page lists every component by kind, with what it depends on and
+  what uses it directly.
+* **Not a contract.** The page is meant for people, and the data inside it is not a versioned
+  document like the JSON ones: a script should read [`-F json`](#graph-json-export) or
+  [`impact --format json`](#impact).
 
 ## Mermaid
 

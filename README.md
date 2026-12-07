@@ -121,6 +121,7 @@ uv run ripplerack graph examples/mini_datacenter.yaml            # tree in the t
 uv run ripplerack graph examples/mini_datacenter.yaml -F dot -o dc.dot   # Graphviz
 uv run ripplerack graph examples/mini_datacenter.yaml -F json    # machine readable
 uv run ripplerack graph examples/mini_datacenter.yaml -F mermaid # Mermaid flowchart
+uv run ripplerack graph examples/mini_datacenter.yaml -F html -o dc.html  # page to explore
 ```
 
 The default is a tree in the terminal:
@@ -131,6 +132,12 @@ The default is a tree in the terminal:
 nested boxes, services and pipelines have their own shapes, and arrows are labelled with
 the relation. Paste it between `mermaid` code fences in any Markdown file (GitHub renders
 it) or save it with `-o graph.mmd` and render it with `mmdc`.
+
+`-F html -o dc.html` writes one page to open in a browser. Select a component, with a click,
+from the list or with `dc.html#kafka`, and it shows what goes down with it, step by step, and
+what it depends on. The page needs no network and works with the keyboard; the
+[HTML page](https://github.com/IzanVil/RippleRack/blob/main/docs/output-formats.md#html-page)
+section says what it holds.
 
 ### `impact`: what breaks if this schema changes?
 
@@ -474,6 +481,7 @@ Each module has one job; the [concepts guide](https://github.com/IzanVil/RippleR
 | `parser.py` | YAML loading, user-facing errors, cycle detection |
 | `graph.py` | Graph construction plus DOT/JSON export |
 | `mermaid.py` | Mermaid flowchart export, with optional impact highlighting |
+| `explorer/` | The HTML page of the graph: the layout by layers, the data it carries and the self-contained page |
 | `semver.py` | Schema diff, change levels, version bumping |
 | `impact.py` | Blast radius, broken consumers, severity |
 | `diff.py` | Comparison of two datacenter files: components, dependencies, schema impact |
@@ -498,8 +506,6 @@ uv run mypy src tests   # strict type checking
 CI runs all of the above on Python 3.11, 3.12, 3.13 and 3.14.
 
 ## Roadmap
-
-- Web UI to explore the graph
 
 Ideas and contributions are welcome. Please open an issue to discuss them.
 See [CONTRIBUTING.md](https://github.com/IzanVil/RippleRack/blob/main/CONTRIBUTING.md) for the development workflow and

@@ -1,0 +1,670 @@
+/* The graph page of RippleRack. The colours are those of the project's site, with the fonts of the
+   system so that the page needs nothing from outside. Kinds read by their outline, not by colour:
+   racks square, servers rounded, services as pills, pipelines as hexagons. */
+
+:root {
+  --bg: #f2f6f8;
+  --surface: #ffffff;
+  --surface-2: #e9f0f4;
+  --fg: #0e1d29;
+  --muted: #4a5d6c;
+  --line: #d3dee5;
+  --line-strong: #7a91a3;
+  --accent: #0a7488;
+  --accent-fg: #ffffff;
+  --accent-soft: #d8eef3;
+  --affected: #7a6200;
+  --affected-bg: #fbf3c7;
+  --on-status: #ffffff;
+  --font-body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --radius: 8px;
+  --gap: 1rem;
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0b151d;
+    --surface: #111f2a;
+    --surface-2: #172a38;
+    --fg: #e7eff4;
+    --muted: #9fb4c3;
+    --line: #243948;
+    --line-strong: #56708a;
+    --accent: #55c7db;
+    --accent-fg: #06222a;
+    --accent-soft: #11323c;
+    --affected: #e8cf5c;
+    --affected-bg: #332c0e;
+    --on-status: #0b151d;
+  }
+}
+
+/* ---------- base ---------- */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font: 15px/1.5 var(--font-body);
+}
+
+h1,
+h2,
+h3,
+h4 {
+  line-height: 1.25;
+  margin: 0;
+}
+
+code {
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+}
+
+a {
+  color: var(--accent);
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+/* ---------- masthead and colophon ---------- */
+
+.masthead,
+main,
+.colophon {
+  max-width: 1600px;
+  margin: 0 auto;
+  padding: 0 clamp(0.75rem, 2.5vw, 1.75rem);
+}
+
+.masthead {
+  padding-top: 1.25rem;
+  padding-bottom: 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 1rem;
+  row-gap: 0.25rem;
+}
+
+.brand {
+  margin: 0;
+  flex-basis: 100%;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.masthead h1 {
+  font-size: clamp(1.35rem, 1.1rem + 1vw, 1.85rem);
+  font-family: var(--font-mono);
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.summary {
+  margin: 0;
+  color: var(--muted);
+}
+
+.colophon {
+  padding-top: 1.5rem;
+  padding-bottom: 1.5rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+/* ---------- the three columns: list | graph | panel ---------- */
+
+/* The list on the left, the graph and under it the panel; the panel moves to a third column only
+   where that leaves the graph wide enough. The order on screen is the order of the page. */
+.explorer {
+  display: grid;
+  grid-template-columns: minmax(11rem, 15rem) minmax(0, 1fr);
+  gap: var(--gap);
+  align-items: start;
+}
+
+.components {
+  grid-row: span 2;
+}
+
+.components,
+.canvas,
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  min-width: 0;
+}
+
+.components,
+.panel {
+  padding: 0.875rem 1rem;
+  max-height: min(78vh, 52rem);
+  overflow: auto;
+}
+
+.panel {
+  max-height: none;
+}
+
+@media (min-width: 106rem) {
+  .explorer {
+    grid-template-columns: minmax(11rem, 15rem) minmax(0, 1fr) minmax(18rem, 26rem);
+  }
+  .components {
+    grid-row: auto;
+  }
+  .panel {
+    max-height: min(78vh, 52rem);
+  }
+}
+
+/* Narrow screens: one column, in the order of the page. */
+@media (max-width: 44rem) {
+  .explorer {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .components {
+    grid-row: auto;
+    max-height: 14rem;
+  }
+}
+
+/* ---------- the list of components ---------- */
+
+.components h2 {
+  font-size: 1rem;
+  margin-bottom: 0.625rem;
+}
+
+.search-label {
+  display: block;
+  font-size: 0.875rem;
+  color: var(--muted);
+  margin-bottom: 0.25rem;
+}
+
+.search {
+  width: 100%;
+  padding: 0.4rem 0.6rem;
+  background: var(--bg);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+}
+
+.component-group {
+  margin-top: 0.875rem;
+}
+
+.component-group h3 {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--muted);
+  margin-bottom: 0.25rem;
+}
+
+.component-items,
+.links,
+.fields {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.component {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.3rem 0.5rem;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.component:hover {
+  background: var(--surface-2);
+}
+
+.component[aria-current="true"] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  font-weight: 650;
+}
+
+.component-id {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.no-match {
+  margin: 0.75rem 0 0;
+  color: var(--muted);
+}
+
+/* ---------- the kind swatches, the same outline as in the graph ---------- */
+
+.swatch {
+  flex: none;
+  display: inline-block;
+  width: 16px;
+  height: 11px;
+  border: 1.5px solid var(--muted);
+  background: var(--surface-2);
+}
+
+.swatch-rack {
+  border-radius: 1px;
+}
+
+.swatch-server {
+  border-radius: 3px;
+}
+
+.swatch-service {
+  border-radius: 999px;
+}
+
+.swatch-pipeline {
+  border: 0;
+  background: var(--muted);
+  clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%);
+}
+
+/* ---------- the graph ---------- */
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.875rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: 0.875rem;
+}
+
+.filters legend {
+  float: left;
+  margin-right: 0.25rem;
+  padding: 0;
+  color: var(--muted);
+}
+
+.filters label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  cursor: pointer;
+}
+
+.filters input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.zoom {
+  display: flex;
+  gap: 0.375rem;
+}
+
+.zoom button {
+  width: 2.25rem;
+  height: 2.25rem;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  font-size: 1.125rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.zoom button:hover {
+  background: var(--surface-2);
+}
+
+.zoom button:active,
+.component:active {
+  transform: translateY(1px);
+}
+
+/* As tall as the drawing, up to most of the screen; a bigger drawing scrolls inside. */
+.viewport {
+  overflow: auto;
+  max-height: min(68vh, 44rem);
+  min-height: 8rem;
+  overscroll-behavior: contain;
+}
+
+.graph {
+  display: block;
+}
+
+.graph .node {
+  cursor: pointer;
+}
+
+.graph .shape {
+  fill: var(--surface);
+  stroke: var(--line-strong);
+  stroke-width: 1.5;
+}
+
+.graph .node:hover .shape {
+  stroke: var(--accent);
+}
+
+.graph .label {
+  font: 500 12.5px var(--font-mono);
+  fill: var(--fg);
+  text-anchor: middle;
+  dominant-baseline: central;
+  pointer-events: none;
+}
+
+.graph .distance-dot,
+.graph .distance {
+  display: none;
+}
+
+.graph .distance-dot {
+  fill: var(--affected);
+}
+
+.graph .distance {
+  font: 700 10.5px var(--font-body);
+  fill: var(--on-status);
+  text-anchor: middle;
+  dominant-baseline: central;
+  pointer-events: none;
+}
+
+.graph .edge .line {
+  fill: none;
+  stroke: var(--line-strong);
+  stroke-width: 1.4;
+}
+
+.graph .edge .head {
+  fill: var(--line-strong);
+}
+
+.graph .edge.is-explicit .line {
+  stroke-dasharray: 5 4;
+}
+
+/* A selection: the component, what goes down with it, what it depends on; the rest steps back. */
+.graph .node,
+.graph .edge {
+  transition: opacity 0.15s ease;
+}
+
+.graph.has-selection .node:not(.is-selected, .is-affected, .is-upstream),
+.graph.has-selection .edge:not(.is-ripple, .is-upstream) {
+  opacity: 0.4;
+}
+
+.graph .node.is-selected .shape {
+  fill: var(--accent-soft);
+  stroke: var(--accent);
+  stroke-width: 3.5;
+}
+
+.graph .node.is-affected .shape {
+  fill: var(--affected-bg);
+  stroke: var(--affected);
+  stroke-width: 2.25;
+}
+
+.graph .node.is-affected .distance-dot,
+.graph .node.is-affected .distance {
+  display: inline;
+}
+
+.graph .node.is-upstream .shape {
+  stroke: var(--fg);
+  stroke-dasharray: 4 3;
+}
+
+.graph .edge.is-ripple .line {
+  stroke: var(--affected);
+  stroke-width: 2.25;
+}
+
+.graph .edge.is-ripple .head {
+  fill: var(--affected);
+}
+
+.graph .edge.is-upstream .line {
+  stroke: var(--fg);
+}
+
+.graph .edge.is-upstream .head {
+  fill: var(--fg);
+}
+
+/* The filters: a hidden kind takes its edges with it. */
+.graph.hide-rack :is(.kind-rack, .from-rack, .to-rack),
+.graph.hide-server :is(.kind-server, .from-server, .to-server),
+.graph.hide-service :is(.kind-service, .from-service, .to-service),
+.graph.hide-pipeline :is(.kind-pipeline, .from-pipeline, .to-pipeline) {
+  display: none;
+}
+
+/* ---------- the panel ---------- */
+
+.panel-title {
+  font-family: var(--font-mono);
+  font-size: 1.125rem;
+  overflow-wrap: anywhere;
+}
+
+.panel-title:focus {
+  outline: none;
+}
+
+.panel-title:focus-visible {
+  outline: 3px solid var(--accent);
+}
+
+.panel p {
+  margin: 0.5rem 0 0;
+}
+
+.panel .lead {
+  max-width: 60ch;
+}
+
+.kind-line {
+  color: var(--muted);
+}
+
+.description {
+  max-width: 65ch;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.2rem 1rem;
+  margin: 0.875rem 0 0;
+  font-size: 0.875rem;
+}
+
+.facts dt {
+  color: var(--muted);
+}
+
+.facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.schema {
+  margin-top: 0.875rem;
+  font-size: 0.875rem;
+}
+
+.schema summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.fields {
+  margin-top: 0.375rem;
+}
+
+.fields li {
+  padding: 0.125rem 0;
+  overflow-wrap: anywhere;
+}
+
+.relations,
+.impact {
+  margin-top: 1.125rem;
+  padding-top: 0.875rem;
+  border-top: 1px solid var(--line);
+}
+
+.relations h3,
+.impact h3 {
+  font-size: 0.9375rem;
+}
+
+.impact h4 {
+  margin-top: 0.75rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.impact-count {
+  font-weight: 600;
+}
+
+.links li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.5rem;
+  padding: 0.125rem 0;
+}
+
+.component-link {
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+.component-link:hover {
+  text-decoration-thickness: 2px;
+}
+
+.path {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- without JavaScript ---------- */
+
+.js-ready #fallback {
+  display: none;
+}
+
+.fallback {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 1rem 1.25rem;
+}
+
+.fallback h2 {
+  font-size: 1.125rem;
+}
+
+.fallback h3 {
+  margin-top: 1rem;
+  font-size: 1rem;
+}
+
+.fallback ul {
+  padding-left: 1.25rem;
+}
+
+.fallback li {
+  margin: 0.25rem 0;
+  overflow-wrap: anywhere;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+  }
+}

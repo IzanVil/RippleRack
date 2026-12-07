@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.2.7] - 2026-12-08
 
+### Added
+
+- `ripplerack graph FILE -F html -o datacenter.html` writes the graph as one page to explore in
+  a browser. Selecting a component (a click, the list, or `#kafka` in the address) marks what goes
+  down with it, with the distance and the path of each component, and what it depends on; a panel
+  says what the component is. The list works with the keyboard, with a search by id and filters by
+  kind. The page is self-contained: it needs no network and loads nothing from outside, and
+  without JavaScript it lists every component with its direct neighbours. It is described in
+  `docs/output-formats.md`.
+
 ### Fixed
 
 - `simulate --load inf` no longer reports as `ok` a server whose running services ask for no CPU or
