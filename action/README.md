@@ -12,7 +12,7 @@ permissions:
 
 steps:
   - uses: actions/checkout@v7
-  - uses: IzanVil/RippleRack/action@v0.2.6
+  - uses: IzanVil/RippleRack/action@v0.2.7
     with:
       head: datacenter.yaml
       fail-on-breaking: "true"

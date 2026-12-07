@@ -118,7 +118,7 @@ ripplerack graph dc.yaml -F json | jq -r '.nodes[] | select(.kind == "pipeline")
 ```json
 {
   "schemaVersion": 1,
-  "tool": { "name": "ripplerack", "version": "0.2.6" },
+  "tool": { "name": "ripplerack", "version": "0.2.7" },
   "command": "impact",
   "datacenter": "mini-datacenter",
   "pipeline": "orders-ingest",
@@ -224,7 +224,7 @@ Each entry of `changes`:
 ```json
 {
   "schemaVersion": 1,
-  "tool": { "name": "ripplerack", "version": "0.2.6" },
+  "tool": { "name": "ripplerack", "version": "0.2.7" },
   "command": "diff",
   "base": { "name": "mini-datacenter" },
   "head": { "name": "mini-datacenter" },
@@ -348,7 +348,7 @@ how `--fail-on-overloaded` turns it into a gate.
 ```json
 {
   "schemaVersion": 1,
-  "tool": { "name": "ripplerack", "version": "0.2.6" },
+  "tool": { "name": "ripplerack", "version": "0.2.7" },
   "command": "simulate",
   "datacenter": "mini-datacenter",
   "loadFactor": 1.5,
@@ -426,7 +426,7 @@ object:
 ```json
 {
   "schemaVersion": 1,
-  "tool": { "name": "ripplerack", "version": "0.2.6" },
+  "tool": { "name": "ripplerack", "version": "0.2.7" },
   "command": "impact",
   "error": {
     "code": "unknown_pipeline",
