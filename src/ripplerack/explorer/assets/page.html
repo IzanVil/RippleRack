@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="$csp">
+<title>$title · RippleRack</title>
+<style>$style</style>
+</head>
+<body>
+<header class="masthead">
+<p class="brand">RippleRack</p>
+<h1>$title</h1>
+<p class="summary" id="summary"></p>
+</header>
+<main>
+<div id="explorer" class="explorer" hidden>
+<nav class="components" aria-labelledby="components-title">
+<h2 id="components-title">Components</h2>
+<label class="search-label" for="search">Find by id</label>
+<input id="search" class="search" type="search" autocomplete="off" spellcheck="false">
+<div id="component-list"></div>
+<p id="no-match" class="no-match" hidden>No component matches.</p>
+</nav>
+<section class="canvas" aria-labelledby="canvas-title">
+<h2 id="canvas-title" class="visually-hidden">Graph</h2>
+<div class="toolbar">
+<fieldset id="filters" class="filters">
+<legend>Show</legend>
+<label><input type="checkbox" value="rack" checked><span class="swatch swatch-rack"></span>Racks</label>
+<label><input type="checkbox" value="server" checked><span class="swatch swatch-server"></span>Servers</label>
+<label><input type="checkbox" value="service" checked><span class="swatch swatch-service"></span>Services</label>
+<label><input type="checkbox" value="pipeline" checked><span class="swatch swatch-pipeline"></span>Pipelines</label>
+</fieldset>
+<div class="zoom">
+<button type="button" id="zoom-out" aria-label="Zoom out">&minus;</button>
+<button type="button" id="zoom-in" aria-label="Zoom in">+</button>
+</div>
+</div>
+<div id="viewport" class="viewport">
+<svg id="graph" class="graph" aria-hidden="true" focusable="false"></svg>
+</div>
+</section>
+<section id="panel" class="panel" aria-label="Selected component"></section>
+<p id="status" class="visually-hidden" role="status"></p>
+</div>
+<section id="fallback" class="fallback" aria-labelledby="fallback-title">
+<h2 id="fallback-title">Components</h2>
+$fallback
+</section>
+</main>
+<footer class="colophon">Drawn by <a href="$project">RippleRack</a> $version</footer>
+<script type="application/json" id="page-data">$data</script>
+<script>$program</script>
+</body>
+</html>

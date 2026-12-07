@@ -26,6 +26,7 @@ from ripplerack.display import (
     print_validation,
     render_tree,
 )
+from ripplerack.explorer import to_html
 from ripplerack.graph import to_dot, to_json
 from ripplerack.impact import ImpactReport, analyze_schema_change
 from ripplerack.importers import (
@@ -71,6 +72,7 @@ class GraphFormat(StrEnum):
     DOT = "dot"
     JSON = "json"
     MERMAID = "mermaid"
+    HTML = "html"
 
 
 class ImpactFormat(StrEnum):
@@ -110,11 +112,18 @@ Diagram = Annotated[
     ),
 ]
 
-# How each format that is not the tree turns the graph into text.
-GRAPH_EXPORTERS: dict[GraphFormat, Callable[[nx.DiGraph[str]], str]] = {
-    GraphFormat.DOT: to_dot,
-    GraphFormat.JSON: to_json,
-    GraphFormat.MERMAID: to_mermaid,
+
+def _from_graph(export: Callable[[nx.DiGraph[str]], str]) -> Callable[[LoadedDatacenter], str]:
+    """An exporter that only needs the graph, given the whole loaded datacenter."""
+    return lambda loaded: export(loaded.graph)
+
+
+# How each format that is not the tree turns the datacenter into text.
+GRAPH_EXPORTERS: dict[GraphFormat, Callable[[LoadedDatacenter], str]] = {
+    GraphFormat.DOT: _from_graph(to_dot),
+    GraphFormat.JSON: _from_graph(to_json),
+    GraphFormat.MERMAID: _from_graph(to_mermaid),
+    GraphFormat.HTML: to_html,
 }
 
 
@@ -535,12 +544,14 @@ def graph(
     loaded = _load(file, command="graph")
     if output_format is GraphFormat.TREE:
         if output is not None:
-            err_console.print("[bold red]error:[/] --output requires --format dot, json or mermaid")
+            err_console.print(
+                "[bold red]error:[/] --output requires --format dot, json, mermaid or html"
+            )
             raise typer.Exit(code=1)
         console.print(render_tree(loaded))
         return
 
-    text = GRAPH_EXPORTERS[output_format](loaded.graph)
+    text = GRAPH_EXPORTERS[output_format](loaded)
     if output is None:
         typer.echo(text, nl=False)
         return

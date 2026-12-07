@@ -471,6 +471,31 @@ class TestDiff:
         assert "[abc] and [/bold] here" in plain(result.stdout)
 
 
+class TestGraphHtml:
+    def test_graph_html_can_be_written_to_a_file(self, examples_dir: Path, tmp_path: Path) -> None:
+        out = tmp_path / "dc.html"
+        args = ["graph", str(examples_dir / "mini_datacenter.yaml"), "-F", "html", "-o", str(out)]
+        result = runner.invoke(app, args)
+        assert result.exit_code == 0, result.output
+        assert out.read_text(encoding="utf-8").startswith("<!DOCTYPE html>")
+        assert "graph written to" in plain(result.stdout)
+
+    def test_graph_html_goes_to_stdout(self, examples_dir: Path) -> None:
+        args = ["graph", str(examples_dir / "mini_datacenter.yaml"), "-F", "html"]
+        result = runner.invoke(app, args)
+        assert result.exit_code == 0, result.output
+        assert result.stdout.startswith("<!DOCTYPE html>")
+        assert "mini-datacenter" in result.stdout
+
+    def test_an_invalid_file_writes_no_page(self, tmp_path: Path) -> None:
+        bad = tmp_path / "bad.yaml"
+        bad.write_text("racks: [\n", encoding="utf-8")
+        out = tmp_path / "dc.html"
+        result = runner.invoke(app, ["graph", str(bad), "-F", "html", "-o", str(out)])
+        assert result.exit_code == 1
+        assert not out.exists()
+
+
 class TestMermaid:
     def test_graph_mermaid_goes_to_stdout(self, examples_dir: Path) -> None:
         result = runner.invoke(
@@ -504,7 +529,7 @@ class TestMermaid:
             ["graph", str(examples_dir / "mini_datacenter.yaml"), "-o", str(tmp_path / "x.txt")],
         )
         assert result.exit_code == 1
-        assert "dot, json or mermaid" in plain(result.stderr)
+        assert "dot, json, mermaid or html" in plain(result.stderr)
 
     def test_impact_mermaid_highlights_the_impact(self, examples_dir: Path) -> None:
         result = runner.invoke(app, impact_args(examples_dir, "orders_v2", "--format", "mermaid"))
