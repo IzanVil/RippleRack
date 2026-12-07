@@ -209,6 +209,8 @@ def test_tinyint_of_one_is_a_boolean_only_in_mysql(dialect: str | None) -> None:
         ("clickhouse", "Array(Int32)", "json"),
         ("clickhouse", "DateTime64(3)", "timestamp"),
         ("clickhouse", "Decimal(10, 2)", "float"),
+        ("exasol", "HASHTYPE(16 BYTE)", "string"),
+        ("exasol", "HASHTYPE", "string"),
     ],
 )
 def test_types_of_the_other_dialects(dialect: str, sql_type: str, expected: str) -> None:
