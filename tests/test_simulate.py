@@ -67,6 +67,18 @@ def test_unknown_failure(mini_dc: LoadedDatacenter) -> None:
         simulate(mini_dc.datacenter, mini_dc.graph, failures=["ghost"])
 
 
+def test_a_component_named_twice_fails_once(mini_dc: LoadedDatacenter) -> None:
+    twice = simulate(mini_dc.datacenter, mini_dc.graph, failures=["kafka", "srv-a2", "kafka"])
+    assert twice.failed == ["kafka", "srv-a2"]  # each once, in the order first given
+    assert twice == simulate(mini_dc.datacenter, mini_dc.graph, failures=["kafka", "srv-a2"])
+
+
+def test_an_unknown_component_named_twice_is_reported_once(mini_dc: LoadedDatacenter) -> None:
+    with pytest.raises(KeyError) as raised:
+        simulate(mini_dc.datacenter, mini_dc.graph, failures=["ghost", "ghost"])
+    assert raised.value.args == ("ghost",)
+
+
 def test_negative_load(mini_dc: LoadedDatacenter) -> None:
     with pytest.raises(ValueError, match="non-negative"):
         simulate(mini_dc.datacenter, mini_dc.graph, load_factor=-1)

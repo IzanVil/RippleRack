@@ -75,7 +75,7 @@ def simulate(
     """
     if not load_factor >= 0:  # also true of NaN
         raise ValueError("load_factor must be non-negative")
-    failures = failures or []
+    failures = list(dict.fromkeys(failures or []))  # each once, in the order first given
     unknown = [node for node in failures if node not in graph]
     if unknown:
         raise KeyError(", ".join(unknown))
