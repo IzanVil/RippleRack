@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `simulate` takes down a component named twice with `--fail` once: `failed` in the JSON lists it
+  once, in the order first given, and an unknown id given twice is reported once.
+
 ## [0.2.7] - 2026-12-08
 
 ### Added

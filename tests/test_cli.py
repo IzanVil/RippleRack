@@ -94,6 +94,20 @@ def test_simulate_unknown_component(examples_dir: Path) -> None:
     assert result.stdout == ""
 
 
+def test_simulate_lists_a_component_failed_twice_once(examples_dir: Path) -> None:
+    result = runner.invoke(
+        app,
+        [
+            "simulate",
+            str(examples_dir / "mini_datacenter.yaml"),
+            *("--fail", "kafka", "--fail", "kafka"),
+            *("--format", "json"),
+        ],
+    )
+    assert result.exit_code == 0
+    assert json.loads(result.stdout)["failed"] == ["kafka"]
+
+
 @pytest.mark.parametrize("load", ["nan", "-1"])
 def test_simulate_rejects_a_load_that_is_not_zero_or_more(examples_dir: Path, load: str) -> None:
     result = runner.invoke(
