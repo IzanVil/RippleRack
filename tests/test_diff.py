@@ -496,9 +496,9 @@ def test_diff_large_datacenter_completes_in_reasonable_time() -> None:
         num_racks: int = 100,
         servers_per_rack: int = 10,
         services_per_server: int = 5,
-    ):
-        racks = []
-        pipelines = []
+    ) -> dict[str, Any]:
+        racks: list[dict[str, Any]] = []
+        pipelines: list[dict[str, Any]] = []
         pipeline_id = 0
 
         for r in range(num_racks):

@@ -71,7 +71,9 @@ def test_a_list_of_names_is_cut_after_ten_with_a_count(count: int, expected: str
 # -----------------------------------------------------------------------------
 
 
-def test_parse_json_deeply_nested_raises_nested_too_deeply(tmp_path) -> None:
+def test_parse_json_deeply_nested_raises_nested_too_deeply(
+    tmp_path: pytest.TempPathFactory,
+) -> None:
     from ripplerack.importers.common import parse_json
     from ripplerack.parser import ErrorCode, RippleRackError
 
