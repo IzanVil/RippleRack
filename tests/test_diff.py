@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import time
+import tracemalloc
 from typing import Any
 
 import pytest
@@ -488,11 +490,13 @@ class TestSeverity:
 
 
 def test_diff_large_datacenter_completes_in_reasonable_time() -> None:
-    import time
-    import tracemalloc
     from ripplerack.parser import parse_datacenter
 
-    def build_large_dc(num_racks: int = 100, servers_per_rack: int = 10, services_per_server: int = 5):
+    def build_large_dc(
+        num_racks: int = 100,
+        servers_per_rack: int = 10,
+        services_per_server: int = 5,
+    ):
         racks = []
         pipelines = []
         pipeline_id = 0
@@ -564,7 +568,7 @@ def test_diff_large_datacenter_completes_in_reasonable_time() -> None:
     start = time.perf_counter()
     diff = diff_datacenters(base_loaded, head_loaded)
     elapsed = time.perf_counter() - start
-    current, peak = tracemalloc.get_traced_memory()
+    _current, peak = tracemalloc.get_traced_memory()
     tracemalloc.stop()
 
     assert elapsed < 5.0, f"diff took {elapsed:.2f}s, expected < 5.0s"

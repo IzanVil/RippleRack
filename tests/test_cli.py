@@ -693,14 +693,24 @@ class TestSimulateJsonErrors:
 
 def test_cli_consecutive_commands_no_state_leak(examples_dir: Path) -> None:
     from typer.testing import CliRunner
+
     from ripplerack.cli import app
 
     runner = CliRunner()
 
-    result1 = runner.invoke(app, ["impact", str(examples_dir / "mini_datacenter.yaml"), "-p", "orders-ingest", "-s", str(examples_dir / "changes/orders_v2.yaml")])
+    impact_args = [
+        "impact",
+        str(examples_dir / "mini_datacenter.yaml"),
+        "-p",
+        "orders-ingest",
+        "-s",
+        str(examples_dir / "changes/orders_v2.yaml"),
+    ]
+    result1 = runner.invoke(app, impact_args)
     assert result1.exit_code == 0
 
-    result2 = runner.invoke(app, ["simulate", str(examples_dir / "mini_datacenter.yaml"), "--load", "1.0"])
+    simulate_args = ["simulate", str(examples_dir / "mini_datacenter.yaml"), "--load", "1.0"]
+    result2 = runner.invoke(app, simulate_args)
     assert result2.exit_code == 0
 
     assert "orders-ingest" in result1.stdout
