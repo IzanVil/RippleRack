@@ -480,3 +480,94 @@ class TestSeverity:
     def test_every_file_in_the_examples_folder_is_valid(self) -> None:
         for path in sorted(EXAMPLES.glob("mini_datacenter*.yaml")):
             assert load_datacenter(path).datacenter.name == "mini-datacenter"
+
+
+# -----------------------------------------------------------------------------
+# Critical missing tests
+# -----------------------------------------------------------------------------
+
+
+def test_diff_large_datacenter_completes_in_reasonable_time() -> None:
+    import time
+    import tracemalloc
+    from ripplerack.parser import parse_datacenter
+
+    def build_large_dc(num_racks: int = 100, servers_per_rack: int = 10, services_per_server: int = 5):
+        racks = []
+        pipelines = []
+        pipeline_id = 0
+
+        for r in range(num_racks):
+            servers = []
+            for s in range(servers_per_rack):
+                services = []
+                for svc in range(services_per_server):
+                    sid = f"svc-r{r}-s{s}-{svc}"
+                    services.append({
+                        "id": sid,
+                        "cpu_cores": 2,
+                        "memory_gb": 4,
+                        "description": f"Service {sid}"
+                    })
+                    pipelines.append({
+                        "id": f"pipe-{sid}",
+                        "runs_on": sid,
+                        "arrival": 100 if pipeline_id == 0 else None,
+                        "throughput": 200,
+                        "latency": 1,
+                        "schema": {
+                            "name": f"schema_{sid}",
+                            "version": "1.0.0",
+                            "fields": [
+                                {"name": "id", "type": "integer"},
+                                {"name": "value", "type": "float"},
+                                {"name": "label", "type": "string"}
+                            ]
+                        },
+                        "inputs": []
+                    })
+                    pipeline_id += 1
+                servers.append({
+                    "id": f"srv-r{r}-s{s}",
+                    "cpu_cores": 32,
+                    "memory_gb": 128,
+                    "power_kw": 1.0,
+                    "services": services
+                })
+            racks.append({
+                "id": f"rack-{r}",
+                "power_capacity_kw": 50.0,
+                "servers": servers
+            })
+
+        for i in range(min(50, len(pipelines) - 1)):
+            pipelines[i + 1]["inputs"] = [{"pipeline": pipelines[i]["id"]}]
+        pipelines[0].pop("arrival", None)
+
+        return {
+            "name": "large-datacenter",
+            "description": "Large synthetic datacenter for stress testing",
+            "racks": racks,
+            "pipelines": pipelines,
+            "dependencies": []
+        }
+
+    base_data = build_large_dc()
+    head_data = build_large_dc()
+    head_data["pipelines"][0]["schema"]["version"] = "2.0.0"
+    head_data["pipelines"][0]["schema"]["fields"].append({"name": "new_field", "type": "string"})
+
+    base_loaded = parse_datacenter(base_data)
+    head_loaded = parse_datacenter(head_data)
+
+    tracemalloc.start()
+    start = time.perf_counter()
+    diff = diff_datacenters(base_loaded, head_loaded)
+    elapsed = time.perf_counter() - start
+    current, peak = tracemalloc.get_traced_memory()
+    tracemalloc.stop()
+
+    assert elapsed < 5.0, f"diff took {elapsed:.2f}s, expected < 5.0s"
+    assert peak < 200 * 1024 * 1024, f"peak memory {peak / 1024 / 1024:.1f}MB, expected < 200MB"
+    assert diff.has_differences
+    assert any(c.id == head_data["pipelines"][0]["id"] for c in diff.modified)
