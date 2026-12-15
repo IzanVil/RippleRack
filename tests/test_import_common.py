@@ -64,3 +64,24 @@ def test_a_value_is_described_by_the_kind_of_json_it_is(value: object, expected:
 )
 def test_a_list_of_names_is_cut_after_ten_with_a_count(count: int, expected: str) -> None:
     assert listing([f"n{i}" for i in range(count)]) == expected
+
+
+# -----------------------------------------------------------------------------
+# Critical missing tests
+# -----------------------------------------------------------------------------
+
+
+def test_parse_json_deeply_nested_raises_nested_too_deeply(tmp_path) -> None:
+    from ripplerack.importers.common import parse_json
+    from ripplerack.parser import ErrorCode, RippleRackError
+
+    depth = 2000
+    inner = "{}"
+    for i in range(depth - 1, -1, -1):
+        inner = f'{{"k{i}":{inner}}}'
+    text = inner
+
+    with pytest.raises(RippleRackError) as excinfo:
+        parse_json(text, "deep.json")
+    assert excinfo.value.code is ErrorCode.INVALID_JSON
+    assert "nested too deeply" in str(excinfo.value)
