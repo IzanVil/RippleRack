@@ -163,3 +163,26 @@ def test_non_finite_numbers_are_rejected(raw_mini: dict[str, Any], value: float)
     data["racks"][0]["power_capacity_kw"] = value
     with pytest.raises(RippleRackError, match="finite number"):
         parse_datacenter(data)
+
+
+# -----------------------------------------------------------------------------
+# Critical missing tests
+# -----------------------------------------------------------------------------
+
+
+def test_pipeline_cycle_is_rejected(raw_mini: dict[str, Any]) -> None:
+    data = copy.deepcopy(raw_mini)
+    data["pipelines"][0].pop("arrival", None)
+    data["pipelines"][0]["inputs"] = [{"pipeline": "orders-enriched"}]
+    with pytest.raises(RippleRackError) as excinfo:
+        parse_datacenter(data)
+    assert excinfo.value.code is ErrorCode.DEPENDENCY_CYCLE
+
+
+def test_pipeline_self_reference_is_rejected(raw_mini: dict[str, Any]) -> None:
+    data = copy.deepcopy(raw_mini)
+    data["pipelines"][0].pop("arrival", None)
+    data["pipelines"][0]["inputs"] = [{"pipeline": "orders-ingest"}]
+    with pytest.raises(RippleRackError) as excinfo:
+        parse_datacenter(data)
+    assert excinfo.value.code is ErrorCode.DEPENDENCY_CYCLE
