@@ -507,42 +507,39 @@ def test_diff_large_datacenter_completes_in_reasonable_time() -> None:
                 services = []
                 for svc in range(services_per_server):
                     sid = f"svc-r{r}-s{s}-{svc}"
-                    services.append({
-                        "id": sid,
-                        "cpu_cores": 2,
-                        "memory_gb": 4,
-                        "description": f"Service {sid}"
-                    })
-                    pipelines.append({
-                        "id": f"pipe-{sid}",
-                        "runs_on": sid,
-                        "arrival": 100 if pipeline_id == 0 else None,
-                        "throughput": 200,
-                        "latency": 1,
-                        "schema": {
-                            "name": f"schema_{sid}",
-                            "version": "1.0.0",
-                            "fields": [
-                                {"name": "id", "type": "integer"},
-                                {"name": "value", "type": "float"},
-                                {"name": "label", "type": "string"}
-                            ]
-                        },
-                        "inputs": []
-                    })
+                    services.append(
+                        {"id": sid, "cpu_cores": 2, "memory_gb": 4, "description": f"Service {sid}"}
+                    )
+                    pipelines.append(
+                        {
+                            "id": f"pipe-{sid}",
+                            "runs_on": sid,
+                            "arrival": 100 if pipeline_id == 0 else None,
+                            "throughput": 200,
+                            "latency": 1,
+                            "schema": {
+                                "name": f"schema_{sid}",
+                                "version": "1.0.0",
+                                "fields": [
+                                    {"name": "id", "type": "integer"},
+                                    {"name": "value", "type": "float"},
+                                    {"name": "label", "type": "string"},
+                                ],
+                            },
+                            "inputs": [],
+                        }
+                    )
                     pipeline_id += 1
-                servers.append({
-                    "id": f"srv-r{r}-s{s}",
-                    "cpu_cores": 32,
-                    "memory_gb": 128,
-                    "power_kw": 1.0,
-                    "services": services
-                })
-            racks.append({
-                "id": f"rack-{r}",
-                "power_capacity_kw": 50.0,
-                "servers": servers
-            })
+                servers.append(
+                    {
+                        "id": f"srv-r{r}-s{s}",
+                        "cpu_cores": 32,
+                        "memory_gb": 128,
+                        "power_kw": 1.0,
+                        "services": services,
+                    }
+                )
+            racks.append({"id": f"rack-{r}", "power_capacity_kw": 50.0, "servers": servers})
 
         for i in range(min(50, len(pipelines) - 1)):
             pipelines[i + 1]["inputs"] = [{"pipeline": pipelines[i]["id"]}]
@@ -553,7 +550,7 @@ def test_diff_large_datacenter_completes_in_reasonable_time() -> None:
             "description": "Large synthetic datacenter for stress testing",
             "racks": racks,
             "pipelines": pipelines,
-            "dependencies": []
+            "dependencies": [],
         }
 
     base_data = build_large_dc()
