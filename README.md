@@ -491,7 +491,7 @@ Each module has one job; the [concepts guide](https://github.com/IzanVil/RippleR
 | `flow.py` | Rates, load, latency, bottleneck and slowest path of the pipelines |
 | `simulate.py` | Capacity and failure simulation |
 | `display.py` | Rich tables and trees for the text output of the commands |
-| `cli.py` | Typer command line: loads the input, calls the engine, prints the result |
+| `cli/` | Typer command line, one module per command: loads the input, calls the engine, prints the result |
 
 ## Development
 
