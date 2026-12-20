@@ -258,6 +258,14 @@ def test_the_root_may_be_a_reference_to_a_definition() -> None:
     assert fields(document) == [("id", "integer", False, "")]
 
 
+def test_a_property_that_refers_to_the_whole_document_is_a_json_field() -> None:
+    document = {
+        "properties": {"id": {"type": "integer"}, "again": {"$ref": "#"}},
+        "required": ["id", "again"],
+    }
+    assert fields(document) == [("id", "integer", False, ""), ("again", "json", False, "")]
+
+
 @pytest.mark.parametrize("ref", ["https://example.com/other.json", "other.json#/$defs/x"])
 def test_a_reference_outside_the_document_is_unsupported(ref: str) -> None:
     fails(
