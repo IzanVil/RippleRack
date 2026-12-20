@@ -31,12 +31,9 @@ from ripplerack.markdown import (
     DEFAULT_MAX_ITEMS,
     MAX_CHARACTERS,
     MAX_VALUE,
-    _code,
-    _fence,
-    _fit,
-    _Style,
     diff_to_markdown,
 )
+from ripplerack.markdown.common import _code, _fence, _fit, _Style
 from ripplerack.parser import parse_datacenter
 from tests.helpers import (
     EXAMPLES,
