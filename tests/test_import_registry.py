@@ -7,7 +7,9 @@ import json
 import pytest
 
 from ripplerack.importers import DIALECTABLE, IMPORTERS, SELECTABLE, SourceFormat
+from ripplerack.importers.avro import import_avro
 from ripplerack.importers.json_schema import import_json_schema
+from ripplerack.importers.json_schema.field_types import is_null_schema
 
 # A document of each format that imports without a word: when a format is added, so is its sample.
 SAMPLES = {
@@ -52,3 +54,20 @@ def test_sql_is_the_only_format_that_has_a_dialect() -> None:
 def test_a_json_schema_has_nothing_to_select() -> None:
     with pytest.raises(ValueError, match="select does not apply to JSON Schema"):
         import_json_schema('{"properties": {"a": {}}}', source="x.json", select="Order")
+
+
+def test_a_json_schema_is_not_sql_so_it_has_no_dialect() -> None:
+    with pytest.raises(ValueError, match="dialect does not apply to JSON Schema"):
+        import_json_schema('{"properties": {"a": {}}}', source="x.json", dialect="postgres")
+
+
+def test_an_avro_schema_is_not_sql_so_it_has_no_dialect() -> None:
+    avro = '{"type": "record", "name": "Order", "fields": []}'
+    with pytest.raises(ValueError, match="dialect does not apply to Avro"):
+        import_avro(avro, source="x.avsc", dialect="postgres")
+
+
+def test_only_an_object_can_be_a_null_schema() -> None:
+    assert not is_null_schema("null")
+    assert not is_null_schema(None)
+    assert is_null_schema({"type": "null"})
