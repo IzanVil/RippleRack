@@ -67,8 +67,8 @@ def test_a_list_of_names_is_cut_after_ten_with_a_count(count: int, expected: str
     assert listing([f"n{i}" for i in range(count)]) == expected
 
 
-def test_json_nested_deeper_than_any_python_reads_is_an_error() -> None:
-    depth = 100_000
+def test_json_nested_too_deeply_to_read_is_an_error() -> None:
+    depth = 1_000_000
     with pytest.raises(RippleRackError, match="nested too deeply") as excinfo:
         parse_json('{"k":' * depth + "{}" + "}" * depth, "deep.json")
     assert excinfo.value.code is ErrorCode.INVALID_JSON
