@@ -1059,7 +1059,7 @@ def test_a_number_with_thousands_of_digits_is_invalid_json() -> None:
         ('{"a": -Infinity}', "-Infinity is not valid JSON"),
         ('{"a": 1, "a": 2}', "'a' appears more than once"),
         ('{"properties": {"x": {}, "x": {"type": "string"}}}', "'x' appears more than once"),
-        ("[" * 100_000, "nested too deeply"),
+        ("[" * 1_000_000, "nested too deeply"),
     ],
 )
 def test_json_that_would_be_read_ambiguously_is_rejected(text: str, fragment: str) -> None:

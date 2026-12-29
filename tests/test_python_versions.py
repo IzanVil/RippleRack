@@ -45,6 +45,11 @@ def test_ci_runs_exactly_the_versions_the_package_declares() -> None:
     assert ordered(matrix) == declared()
 
 
+def test_every_step_of_a_ci_job_runs_on_the_python_the_job_names() -> None:
+    environment = CI["jobs"]["check"].get("env", {})
+    assert environment.get("UV_PYTHON") == "${{ matrix.python-version }}"
+
+
 def test_the_badge_of_the_readme_names_the_declared_versions() -> None:
     [badge] = re.findall(r"img\.shields\.io/badge/python-([^)]*)\)", README)
     assert ordered(VERSION.findall(badge)) == declared()

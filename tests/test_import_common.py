@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from ripplerack.importers.common import describe, listing, name_schema
+from ripplerack.importers.common import describe, listing, name_schema, parse_json
+from ripplerack.parser import ErrorCode, RippleRackError
 
 
 @pytest.mark.parametrize(
@@ -66,24 +67,8 @@ def test_a_list_of_names_is_cut_after_ten_with_a_count(count: int, expected: str
     assert listing([f"n{i}" for i in range(count)]) == expected
 
 
-# -----------------------------------------------------------------------------
-# Critical missing tests
-# -----------------------------------------------------------------------------
-
-
-def test_parse_json_deeply_nested_raises_nested_too_deeply(
-    tmp_path: pytest.TempPathFactory,
-) -> None:
-    from ripplerack.importers.common import parse_json
-    from ripplerack.parser import ErrorCode, RippleRackError
-
-    depth = 2000
-    inner = "{}"
-    for i in range(depth - 1, -1, -1):
-        inner = f'{{"k{i}":{inner}}}'
-    text = inner
-
-    with pytest.raises(RippleRackError) as excinfo:
-        parse_json(text, "deep.json")
+def test_json_nested_too_deeply_to_read_is_an_error() -> None:
+    depth = 1_000_000
+    with pytest.raises(RippleRackError, match="nested too deeply") as excinfo:
+        parse_json('{"k":' * depth + "{}" + "}" * depth, "deep.json")
     assert excinfo.value.code is ErrorCode.INVALID_JSON
-    assert "nested too deeply" in str(excinfo.value)
