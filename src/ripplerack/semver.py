@@ -3,15 +3,17 @@
 Version levels describe the schema *contract*:
 
 * **major** - incompatible: field removed, field type changed, required field
-  made nullable (readers may now get nulls), required field added (existing
-  producers and historical records cannot satisfy it).
+  made nullable (readers may now get nulls), value added to the list of a field
+  (readers may now get it), required field added (existing producers and
+  historical records cannot satisfy it).
 * **minor** - compatible addition: optional field added, nullable field made
-  required (a stronger guarantee for readers).
-* **patch** - no structural change: description edited, fields reordered.
+  required or value removed from the list of a field (a stronger guarantee for
+  readers).
+* **patch** - no structural change: description edited, fields or values reordered.
 
 Independently, each change records whether it *breaks readers* of the field.
-Only removals, type changes and nullability loosening do: a consumer that never
-reads a field, or reads a brand new one, is unaffected.
+Only removals, type changes and letting in nulls or new values do: a consumer that
+never reads a field, or reads a brand new one, is unaffected.
 """
 
 from __future__ import annotations
@@ -22,7 +24,8 @@ from dataclasses import dataclass, field
 from enum import IntEnum, StrEnum
 from functools import total_ordering
 
-from ripplerack.models import SEMVER_PATTERN, Schema, SchemaField
+from ripplerack.models import SEMVER_PATTERN, FieldValue, Schema, SchemaField
+from ripplerack.text import listing
 
 _SEMVER_RE = re.compile(SEMVER_PATTERN)
 
@@ -46,6 +49,7 @@ class ChangeKind(StrEnum):
     FIELD_REMOVED = "field_removed"
     TYPE_CHANGED = "type_changed"
     NULLABILITY_CHANGED = "nullability_changed"
+    VALUES_CHANGED = "values_changed"
     DESCRIPTION_CHANGED = "description_changed"
     FIELDS_REORDERED = "fields_reordered"
 
@@ -197,6 +201,8 @@ def _field_changes(
             f"field '{name}' type changed {old_field.type} -> {new_field.type}",
             breaks_readers=True,
         )
+    elif old_field.values != new_field.values:
+        yield _values_change(name, old_field, new_field)
     if old_field.nullable != new_field.nullable:
         loosened = new_field.nullable
         yield SchemaChange(
@@ -213,6 +219,47 @@ def _field_changes(
             name,
             f"field '{name}' description changed",
         )
+
+
+def _values_change(name: str, old_field: SchemaField, new_field: SchemaField) -> SchemaChange:
+    """How the list of values of a field changed: a value that was not there breaks readers."""
+    old, new = old_field.values, new_field.values
+    if new is None:
+        return _values_widened(name, f"now accepts any {new_field.type}")
+    if old is None:
+        return _values_narrowed(name, f"only accepts {listing(new)}")
+    added, removed = _not_in(old, new), _not_in(new, old)
+    gone = f"is no longer {listing(removed)}"
+    if added:
+        arrived = f"may now be {listing(added)}"
+        return _values_widened(name, f"{arrived}, {gone}" if removed else arrived)
+    if removed:
+        return _values_narrowed(name, gone)
+    return SchemaChange(
+        ChangeKind.VALUES_CHANGED, ChangeLevel.PATCH, name, f"field '{name}' values reordered"
+    )
+
+
+def _values_widened(name: str, what: str) -> SchemaChange:
+    return SchemaChange(
+        ChangeKind.VALUES_CHANGED,
+        ChangeLevel.MAJOR,
+        name,
+        f"field '{name}' {what}",
+        breaks_readers=True,
+    )
+
+
+def _values_narrowed(name: str, what: str) -> SchemaChange:
+    return SchemaChange(
+        ChangeKind.VALUES_CHANGED, ChangeLevel.MINOR, name, f"field '{name}' {what}"
+    )
+
+
+def _not_in(known: list[FieldValue], values: list[FieldValue]) -> list[FieldValue]:
+    """The ``values`` that are not ``known``, in their order."""
+    before = set(known)
+    return [value for value in values if value not in before]
 
 
 def _fields_reordered(

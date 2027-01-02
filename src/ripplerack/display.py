@@ -12,6 +12,7 @@ from pathlib import Path
 from rich.console import Console
 from rich.markup import escape
 from rich.table import Table
+from rich.text import Text
 from rich.tree import Tree
 
 from ripplerack.capacity import Status
@@ -118,7 +119,7 @@ def _schema_changes_table(diff: SchemaDiff) -> Table:
     changes.add_column("detail")
     for change in sorted(diff.changes, key=lambda c: c.level, reverse=True):
         style = LEVEL_STYLES[change.level]
-        changes.add_row(f"[{style}]{change.level}[/]", str(change.kind), change.message)
+        changes.add_row(f"[{style}]{change.level}[/]", str(change.kind), Text(change.message))
     return changes
 
 
@@ -131,7 +132,7 @@ def _broken_consumers_table(report: ImpactReport) -> Table:
         broken.add_row(
             consumer.pipeline,
             ", ".join(consumer.fields) or "-",
-            "; ".join(change.message for change in consumer.changes),
+            Text("; ".join(change.message for change in consumer.changes)),
         )
     return broken
 

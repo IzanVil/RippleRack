@@ -61,10 +61,33 @@ CASES = [
         id="narrowed",
     ),
     pytest.param(
-        "description changed or fields reordered",
+        "value added to the list of a field, or the list removed",
+        [
+            (
+                schema(field("status", values=["new"])),
+                schema(field("status", values=["new", "paid"])),
+            ),
+            (schema(field("status", values=["new"])), schema(field("status"))),
+        ],
+        id="values-widened",
+    ),
+    pytest.param(
+        "value removed from the list of a field, or a list declared",
+        [
+            (
+                schema(field("status", values=["new", "paid"])),
+                schema(field("status", values=["new"])),
+            ),
+            (schema(field("status")), schema(field("status", values=["new"]))),
+        ],
+        id="values-narrowed",
+    ),
+    pytest.param(
+        "description changed, or fields or values reordered",
         [
             (schema(field("id")), schema(field("id", description="primary key"))),
             (schema(field("a"), field("b")), schema(field("b"), field("a"))),
+            (schema(field("a", values=["x", "y"])), schema(field("a", values=["y", "x"]))),
         ],
         id="patch",
     ),

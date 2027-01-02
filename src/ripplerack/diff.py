@@ -434,6 +434,7 @@ def _pipeline_component(pipeline: Pipeline) -> _Component:
                 {
                     "name": f.name,
                     "type": str(f.type),
+                    "values": f.values,
                     "nullable": f.nullable,
                     "description": f.description,
                 }

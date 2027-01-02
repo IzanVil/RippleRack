@@ -86,36 +86,42 @@
               {
                 "name": "order_id",
                 "type": "integer",
+                "values": null,
                 "nullable": false,
                 "description": ""
               },
               {
                 "name": "customer_id",
                 "type": "integer",
+                "values": null,
                 "nullable": false,
                 "description": ""
               },
               {
                 "name": "amount",
                 "type": "float",
+                "values": null,
                 "nullable": false,
                 "description": "Order total in original currency"
               },
               {
                 "name": "currency",
                 "type": "string",
+                "values": null,
                 "nullable": false,
                 "description": ""
               },
               {
                 "name": "created_at",
                 "type": "timestamp",
+                "values": null,
                 "nullable": false,
                 "description": ""
               },
               {
                 "name": "coupon_code",
                 "type": "string",
+                "values": null,
                 "nullable": true,
                 "description": ""
               }
@@ -124,30 +130,35 @@
               {
                 "name": "order_id",
                 "type": "integer",
+                "values": null,
                 "nullable": false,
                 "description": ""
               },
               {
                 "name": "customer_id",
                 "type": "integer",
+                "values": null,
                 "nullable": false,
                 "description": ""
               },
               {
                 "name": "amount",
                 "type": "float",
+                "values": null,
                 "nullable": false,
                 "description": "Order total in original currency"
               },
               {
                 "name": "currency",
                 "type": "string",
+                "values": null,
                 "nullable": false,
                 "description": ""
               },
               {
                 "name": "created_at",
                 "type": "timestamp",
+                "values": null,
                 "nullable": false,
                 "description": ""
               }
