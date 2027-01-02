@@ -33,7 +33,9 @@ affected field.
 | required field added | major | no | no reader is affected, but every record must now carry a value that earlier records do not have |
 | optional field added | minor | no | nothing is demanded and no reader is affected |
 | nullability narrowed (optional → required) | minor | no | readers get a stronger guarantee |
-| description changed or fields reordered | patch | no | no structural change |
+| value added to the list of a field, or the list removed | major | yes | readers may now receive a value they never had to handle |
+| value removed from the list of a field, or a list declared | minor | no | readers get a stronger guarantee |
+| description changed, or fields or values reordered | patch | no | no structural change |
 
 RippleRack also suggests the next version and warns when the declared version
 is lower than the required bump (e.g. a breaking change shipped as `1.2.1`).
@@ -50,6 +52,10 @@ purpose:
   appears where there never was one can break it.
 * **Narrowing is minor.** A reader written for `T | None` already copes with a field that is
   never null, so a stronger guarantee cannot break it.
+
+The `values` of a field follow the same rule. A value that was not in the list, or no list where
+there was one, widens what readers may receive and is major; a value that is gone, or a list where
+there was none, narrows it and is minor. Renaming a value is *remove + add*, so it is major.
 
 This is a design decision, not an oversight. RippleRack takes the point of view of the
 pipelines that read a schema: the pipeline that owns a schema produces the data and the

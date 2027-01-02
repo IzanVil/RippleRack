@@ -27,7 +27,7 @@ IMPORT = ROOT / "docs" / "import.md"
 OUTPUT_FORMATS = ROOT / "docs" / "output-formats.md"
 README = ROOT / "README.md"
 SECTION = "## Translation"
-NO_DESCRIPTION = "—"
+NO_VALUE = "—"
 
 
 ROWS = table_under(IMPORT.read_text(encoding="utf-8"), SECTION)
@@ -35,12 +35,12 @@ ROWS = table_under(IMPORT.read_text(encoding="utf-8"), SECTION)
 
 def test_the_table_has_its_rows() -> None:
     assert len(ROWS) >= 20
-    assert all(len(row) == 5 for row in ROWS)
+    assert all(len(row) == 6 for row in ROWS)
 
 
 @pytest.mark.parametrize("row", ROWS, ids=[row[0] for row in ROWS])
 def test_the_importer_does_what_each_row_of_the_table_says(row: tuple[str, ...]) -> None:
-    schema, in_required, field_type, nullable, description = row
+    schema, in_required, field_type, nullable, values, description = row
     document: dict[str, Any] = {
         "type": "object",
         "properties": {"value": json.loads(unwrap(schema))},
@@ -50,7 +50,8 @@ def test_the_importer_does_what_each_row_of_the_table_says(row: tuple[str, ...])
     [field] = from_json_schema(document, source="docs.json").schema.fields
     assert str(field.type) == unwrap(field_type)
     assert field.nullable is (unwrap(nullable) == "true")
-    assert field.description == ("" if description == NO_DESCRIPTION else unwrap(description))
+    assert field.values == (None if values == NO_VALUE else json.loads(unwrap(values)))
+    assert field.description == ("" if description == NO_VALUE else unwrap(description))
 
 
 def test_the_known_limitations_come_before_the_translation_table() -> None:
@@ -58,7 +59,7 @@ def test_the_known_limitations_come_before_the_translation_table() -> None:
     lines = text.splitlines()
     assert lines.index("## Known limitations") < lines.index(SECTION)
     limits = text[text.index("## Known limitations") : text.index("## Using it")]
-    assert "**Enum values are not modelled structurally.**" in limits
+    assert "**Only the values of text and whole numbers are compared.**" in limits
     assert "**Nested objects and arrays are mapped to `json`.**" in limits
     assert "**A JSON Schema without `required` produces all fields nullable.**" in limits
     assert "**A schema that is a family of variants cannot be imported as one schema.**" in limits

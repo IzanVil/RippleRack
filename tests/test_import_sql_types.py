@@ -14,7 +14,7 @@ from ripplerack.importers.sql.column_types import (
     column_type,
 )
 from ripplerack.parser import ErrorCode
-from tests.sql_helpers import fails, fields, issues, one
+from tests.sql_helpers import fails, fields, issues, listed, one, one_listed
 
 UNSUPPORTED = ErrorCode.UNSUPPORTED_SQL
 
@@ -220,32 +220,102 @@ def test_types_of_the_other_dialects(dialect: str, sql_type: str, expected: str)
 # ----------------------------------------------------------------------------------- enums
 
 
-def test_an_enum_in_the_column_lists_its_values_in_the_description() -> None:
-    assert one("enum('new', 'paid')", dialect="mysql") == ("string", True, "One of: new, paid")
+def test_the_values_of_an_enum_in_the_column_are_the_values_of_the_field() -> None:
+    assert one_listed("enum('new', 'paid')", dialect="mysql") == ("string", True, ["new", "paid"])
 
 
 def test_an_enum_the_file_creates_lists_its_values_wherever_the_table_is() -> None:
     sql = "CREATE TABLE t (c mood); CREATE TYPE public.mood AS ENUM ('sad', 'ok');"
-    assert fields(sql, dialect="postgres") == [("c", "string", True, "One of: sad, ok")]
+    assert listed(sql, dialect="postgres") == [("c", "string", True, ["sad", "ok"])]
 
 
 def test_an_enum_is_found_by_its_whole_name_or_by_the_end_of_it() -> None:
     sql = "CREATE TYPE app.mood AS ENUM ('sad'); CREATE TABLE t (a app.mood, b mood);"
-    assert fields(sql, dialect="postgres") == [
-        ("a", "string", True, "One of: sad"),
-        ("b", "string", True, "One of: sad"),
+    assert listed(sql, dialect="postgres") == [
+        ("a", "string", True, ["sad"]),
+        ("b", "string", True, ["sad"]),
     ]
 
 
-def test_an_enum_of_a_long_list_is_cut_with_a_count() -> None:
-    values = ", ".join(f"'v{i}'" for i in range(12))
-    description = one(f"enum({values})", dialect="mysql")[2]
-    assert description.endswith("v9, … (12 values)")
+def test_every_value_of_a_long_enum_is_listed() -> None:
+    values = [f"v{number}" for number in range(12)]
+    written = ", ".join(f"'{value}'" for value in values)
+    assert one_listed(f"enum({written})", dialect="mysql")[2] == values
 
 
-def test_the_values_of_an_enum_come_after_the_comment() -> None:
+def test_the_values_of_an_enum_are_kept_as_they_are_written() -> None:
+    column = "enum('it''s', '', ' a b ', 'no')"
+    assert one_listed(column, dialect="mysql")[2] == ["it's", "", " a b ", "no"]
+
+
+def test_the_comment_of_an_enum_is_its_whole_description() -> None:
     sql = "CREATE TABLE t (c enum('a') COMMENT 'The kind');"
-    assert fields(sql, dialect="mysql") == [("c", "string", True, "The kind. One of: a")]
+    assert fields(sql, dialect="mysql") == [("c", "string", True, "The kind")]
+
+
+@pytest.mark.parametrize(
+    ("column", "nullable"),
+    [
+        ("Enum8('new' = 1, 'paid' = 2)", False),
+        ("Enum16('new' = -1, 'paid' = 300)", False),
+        ("Enum('new', 'paid')", False),
+        ("Nullable(Enum8('new' = 1, 'paid' = 2))", True),
+        ("LowCardinality(Enum8('new' = 1, 'paid' = 2))", False),
+    ],
+)
+def test_the_enums_of_clickhouse_list_their_values_without_their_numbers(
+    column: str, nullable: bool
+) -> None:
+    assert one_listed(column, dialect="clickhouse") == ("string", nullable, ["new", "paid"])
+
+
+def test_a_set_lists_no_values_as_a_row_may_hold_several_at_once() -> None:
+    assert one_listed("set('x', 'y')", dialect="mysql") == ("string", True, None)
+
+
+ALTERED = """CREATE TYPE app.mood AS ENUM ('sad', 'ok');
+ALTER TYPE {statement};
+CREATE TABLE t (id integer, c app.mood);"""
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "app.mood ADD VALUE 'happy'",
+        "mood ADD VALUE IF NOT EXISTS 'happy' BEFORE 'ok'",
+        '"app"."mood" add  value \'happy\'',
+        "app.mood RENAME VALUE 'ok' TO 'fine'",
+    ],
+)
+def test_an_enum_that_the_file_alters_is_refused_as_its_values_are_out_of_date(
+    statement: str,
+) -> None:
+    sql = ALTERED.format(statement=statement)
+    fails(
+        sql,
+        ErrorCode.UNSUPPORTED_SQL,
+        "t.c (line 3): ALTER TYPE changes the values of the enum 'app.mood'",
+        "put the change in the CREATE TYPE",
+        dialect="postgres",
+    )
+    assert listed(sql, dialect="postgres", lenient=True) == [
+        ("id", "integer", True, None),
+        ("c", "json", True, None),
+    ]
+
+
+@pytest.mark.parametrize(
+    "statement", ["app.mood OWNER TO admin", "app.mood RENAME TO feeling", "other ADD VALUE 'x'"]
+)
+def test_an_alter_type_that_leaves_the_values_alone_changes_nothing(statement: str) -> None:
+    sql = ALTERED.format(statement=statement)
+    assert listed(sql, dialect="postgres")[1] == ("c", "string", True, ["sad", "ok"])
+
+
+def test_an_altered_enum_that_the_table_does_not_use_is_no_problem() -> None:
+    sql = """CREATE TYPE mood AS ENUM ('sad'); ALTER TYPE mood ADD VALUE 'ok';
+    CREATE TABLE t (id integer);"""
+    assert listed(sql, dialect="postgres") == [("id", "integer", True, None)]
 
 
 def test_an_array_of_enums_is_json() -> None:
@@ -448,9 +518,9 @@ def test_the_text_types_of_postgres_are_found_in_any_case(sql_type: str) -> None
 def test_two_enums_with_the_same_name_in_two_schemas_are_told_apart() -> None:
     sql = """CREATE TYPE one.mood AS ENUM ('sad'); CREATE TYPE two.mood AS ENUM ('ok');
     CREATE TABLE t (a one.mood, b two.mood);"""
-    assert [(name, note) for name, _, _, note in fields(sql, dialect="postgres")] == [
-        ("a", "One of: sad"),
-        ("b", "One of: ok"),
+    assert [(name, note) for name, _, _, note in listed(sql, dialect="postgres")] == [
+        ("a", ["sad"]),
+        ("b", ["ok"]),
     ]
 
 

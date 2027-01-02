@@ -115,6 +115,7 @@ def _pipeline_details(pipeline: Pipeline) -> dict[str, Any]:
                 {
                     "name": field.name,
                     "type": str(field.type),
+                    "values": field.values,
                     "nullable": field.nullable,
                     "description": field.description,
                 }

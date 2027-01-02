@@ -94,6 +94,7 @@ function schemaDetails(schema) {
   for (const field of schema.fields) {
     const item = element("li");
     item.append(element("code", "", field.name), ` ${field.type}${field.nullable ? ", nullable" : ""}`);
+    if (field.values) item.append(` (${field.values.map((value) => JSON.stringify(value)).join(", ")})`);
     if (field.description) item.append(element("span", "muted", ` ${field.description}`));
     list.append(item);
   }

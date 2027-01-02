@@ -12,7 +12,18 @@ from collections.abc import Iterable, Iterator
 from enum import StrEnum
 from typing import Annotated, Any
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StrictInt,
+    StrictStr,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
+
+from ripplerack.text import listing
 
 SEMVER_PATTERN = r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$"
 
@@ -45,13 +56,56 @@ class FieldType(StrEnum):
     JSON = "json"
 
 
+FieldValue = StrictStr | StrictInt
+VALUE_KINDS: dict[FieldType, type[str] | type[int]] = {
+    FieldType.STRING: str,
+    FieldType.INTEGER: int,
+}
+
+
 class SchemaField(StrictModel):
-    """A single column/attribute of a data schema."""
+    """A single column/attribute of a data schema.
+
+    ``values`` lists every value the field may hold. When omitted, any value of its type will do.
+    """
 
     name: Identifier
     type: FieldType
+    values: list[FieldValue] | None = None
     nullable: bool = False
     description: str = ""
+
+    @field_validator("values", mode="before")
+    @classmethod
+    def _text_or_whole_numbers(cls, values: Any) -> Any:
+        """Say how to write what YAML reads as something else, such as ``no`` or a date."""
+        for value in values if isinstance(values, list) else []:
+            if isinstance(value, bool) or not isinstance(value, str | int):
+                raise ValueError(
+                    f"{value!r} is not text or a whole number: write it in quotes if it is text"
+                )
+        return values
+
+    @model_validator(mode="after")
+    def _values_fit_the_type(self) -> SchemaField:
+        if self.values is None:
+            return self
+        if self.type not in VALUE_KINDS:
+            raise ValueError(
+                f"field '{self.name}' is of type {self.type}: "
+                "only string and integer fields list their values"
+            )
+        if not self.values:
+            raise ValueError(f"field '{self.name}' lists no values")
+        for value in self.values:
+            if not isinstance(value, VALUE_KINDS[self.type]):
+                raise ValueError(
+                    f"field '{self.name}' is of type {self.type}, but {value!r} is not"
+                )
+        repeated = [value for value, count in Counter(self.values).items() if count > 1]
+        if repeated:
+            raise ValueError(f"field '{self.name}' lists the same value twice: {listing(repeated)}")
+        return self
 
 
 class Schema(StrictModel):

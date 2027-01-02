@@ -56,6 +56,19 @@ def one(type_: Any, **options: Any) -> tuple[str, bool, str]:
     return field_type, nullable, description
 
 
+def listed(document: Any, **options: Any) -> list[tuple[str, str, bool, list[Any] | None]]:
+    """``(name, type, nullable, values)`` of every imported field, with no note about the values."""
+    result = from_avro(document, source="test.avsc", **options)
+    assert not any("One of" in f.description for f in result.schema.fields)
+    return [(f.name, str(f.type), f.nullable, f.values) for f in result.schema.fields]
+
+
+def one_listed(type_: Any, **options: Any) -> tuple[str, bool, list[Any] | None]:
+    """``(type, nullable, values)`` of a single field called ``value`` of this type."""
+    [(_, field_type, nullable, values)] = listed(record(value=type_), **options)
+    return field_type, nullable, values
+
+
 def issues(document: Any, **options: Any) -> list[ImportIssue]:
     return list(from_avro(document, source="test.avsc", **options).issues)
 
@@ -345,62 +358,47 @@ def test_a_union_inside_a_union_is_invalid_in_both_modes(lenient: bool) -> None:
 STATUS = enum("Status", "NEW", "PAID", "SHIPPED")
 
 
-def test_an_enum_lists_its_symbols_in_the_description() -> None:
-    assert one(STATUS) == ("string", False, "One of: NEW, PAID, SHIPPED")
+def test_the_symbols_of_an_enum_are_the_values_of_the_field() -> None:
+    assert one_listed(STATUS) == ("string", False, ["NEW", "PAID", "SHIPPED"])
 
 
-def test_the_symbols_come_after_the_doc() -> None:
+def test_the_doc_of_a_field_is_its_whole_description() -> None:
     document = {
         "type": "record",
         "name": "Row",
         "fields": [{"name": "s", "type": STATUS, "doc": "Order status"}],
     }
-    assert fields(document) == [("s", "string", False, "Order status. One of: NEW, PAID, SHIPPED")]
+    assert fields(document) == [("s", "string", False, "Order status")]
 
 
-def test_a_doc_that_ends_a_sentence_is_not_given_another_stop() -> None:
-    document = {
-        "type": "record",
-        "name": "Row",
-        "fields": [{"name": "s", "type": STATUS, "doc": "Where is it?"}],
-    }
-    assert fields(document)[0][3] == "Where is it? One of: NEW, PAID, SHIPPED"
-
-
-def test_a_long_enum_is_cut_with_a_count() -> None:
+def test_every_symbol_of_a_long_enum_is_listed() -> None:
     symbols = [f"S{n}" for n in range(25)]
-    expected = "One of: " + ", ".join(symbols[:10]) + ", … (25 values)"
-    assert one(enum("Big", *symbols))[2] == expected
-
-
-def test_ten_symbols_are_all_listed() -> None:
-    symbols = [f"S{n}" for n in range(10)]
-    assert one(enum("Ten", *symbols))[2] == "One of: " + ", ".join(symbols)
+    assert one_listed(enum("Big", *symbols))[2] == symbols
 
 
 def test_a_nullable_enum_is_a_nullable_string_with_its_symbols() -> None:
-    assert one(["null", STATUS]) == ("string", True, "One of: NEW, PAID, SHIPPED")
+    assert one_listed(["null", STATUS]) == ("string", True, ["NEW", "PAID", "SHIPPED"])
 
 
 def test_an_enum_without_symbols_has_nothing_to_list() -> None:
-    assert one(enum("Empty")) == ("string", False, "")
+    assert one_listed(enum("Empty")) == ("string", False, None)
 
 
 def test_the_repeated_symbols_of_an_enum_are_listed_once() -> None:
-    assert one(enum("Twice", "A", "B", "A"))[2] == "One of: A, B"
+    assert one_listed(enum("Twice", "A", "B", "A"))[2] == ["A", "B"]
 
 
 def test_an_enum_used_by_name_lists_its_symbols_wherever_it_is_used() -> None:
     document = record(first=STATUS, second="Status", third=["null", "Status"])
-    assert fields(document) == [
-        ("first", "string", False, "One of: NEW, PAID, SHIPPED"),
-        ("second", "string", False, "One of: NEW, PAID, SHIPPED"),
-        ("third", "string", True, "One of: NEW, PAID, SHIPPED"),
+    assert listed(document) == [
+        ("first", "string", False, ["NEW", "PAID", "SHIPPED"]),
+        ("second", "string", False, ["NEW", "PAID", "SHIPPED"]),
+        ("third", "string", True, ["NEW", "PAID", "SHIPPED"]),
     ]
 
 
 def test_the_doc_of_an_enum_itself_is_not_the_description_of_a_field() -> None:
-    assert one(enum("Status", "A", doc="About the enum"))[2] == "One of: A"
+    assert one_listed(enum("Status", "A", doc="About the enum"))[2] == ["A"]
 
 
 # ----------------------------------------------------------------------- docs
@@ -481,7 +479,7 @@ def test_a_name_is_looked_up_first_in_the_namespace_of_the_record_that_uses_it()
         enum("Status", "OTHER", namespace="warehouse"),
         named("Order", ("status", "Status"), namespace="shop"),
     ]
-    assert fields(document) == [("status", "string", False, "One of: NEW")]
+    assert listed(document) == [("status", "string", False, ["NEW"])]
 
 
 def test_a_name_with_a_dot_is_a_full_name() -> None:
@@ -490,7 +488,7 @@ def test_a_name_with_a_dot_is_a_full_name() -> None:
         enum("Status", "OTHER", namespace="warehouse"),
         named("Order", ("status", "warehouse.Status"), namespace="shop"),
     ]
-    assert fields(document) == [("status", "string", False, "One of: OTHER")]
+    assert listed(document) == [("status", "string", False, ["OTHER"])]
 
 
 def test_a_simple_name_does_not_reach_into_another_namespace() -> None:
@@ -506,7 +504,7 @@ def test_a_simple_name_falls_back_to_the_type_that_has_no_namespace() -> None:
         enum("Status", "NEW"),
         named("Order", ("status", "Status"), namespace="shop"),
     ]
-    assert fields(document) == [("status", "string", False, "One of: NEW")]
+    assert listed(document) == [("status", "string", False, ["NEW"])]
 
 
 def test_the_empty_namespace_is_no_namespace() -> None:
@@ -514,7 +512,7 @@ def test_the_empty_namespace_is_no_namespace() -> None:
         enum("Status", "NEW", namespace=""),
         named("Order", ("status", "Status"), namespace="shop"),
     ]
-    assert fields(document) == [("status", "string", False, "One of: NEW")]
+    assert listed(document) == [("status", "string", False, ["NEW"])]
 
 
 def test_a_name_with_a_dot_ignores_the_namespace_written_next_to_it() -> None:
@@ -522,7 +520,7 @@ def test_a_name_with_a_dot_ignores_the_namespace_written_next_to_it() -> None:
         enum("warehouse.Status", "NEW", namespace="shop"),
         named("Order", ("status", "warehouse.Status"), namespace="shop"),
     ]
-    assert fields(document) == [("status", "string", False, "One of: NEW")]
+    assert listed(document) == [("status", "string", False, ["NEW"])]
 
 
 def test_a_name_with_a_dot_decides_the_namespace_its_record_reads_names_in() -> None:
@@ -531,7 +529,7 @@ def test_a_name_with_a_dot_decides_the_namespace_its_record_reads_names_in() -> 
         enum("Status", "WAREHOUSE", namespace="warehouse"),
         named("warehouse.Box", ("status", "Status"), namespace="shop"),
     ]
-    assert fields(document) == [("status", "string", False, "One of: WAREHOUSE")]
+    assert listed(document) == [("status", "string", False, ["WAREHOUSE"])]
 
 
 def test_a_type_defined_inside_a_record_has_the_namespace_of_that_record() -> None:
@@ -542,10 +540,10 @@ def test_a_type_defined_inside_a_record_has_the_namespace_of_that_record() -> No
         ("full", "shop.Status"),
         namespace="shop",
     )
-    assert fields(document) == [
-        ("status", "string", False, "One of: NEW"),
-        ("again", "string", False, "One of: NEW"),
-        ("full", "string", False, "One of: NEW"),
+    assert listed(document) == [
+        ("status", "string", False, ["NEW"]),
+        ("again", "string", False, ["NEW"]),
+        ("full", "string", False, ["NEW"]),
     ]
 
 
@@ -560,7 +558,7 @@ def test_a_namespace_that_is_absent_or_null_is_that_of_the_type_that_contains_it
         named("Outer", ("status", status), namespace="shop"),
         named("Other", ("status", "shop.Status")),
     ]
-    assert fields(document, select="Other") == [("status", "string", False, "One of: NEW")]
+    assert listed(document, select="Other") == [("status", "string", False, ["NEW"])]
 
 
 def test_a_namespace_given_to_a_type_is_inherited_by_what_it_defines() -> None:
@@ -573,9 +571,9 @@ def test_a_namespace_given_to_a_type_is_inherited_by_what_it_defines() -> None:
         ),
         named("Other", ("status", "shop.Status"), ("inner", "deep.Inner")),
     ]
-    assert fields(document, select="Other") == [
-        ("status", "string", False, "One of: A"),
-        ("inner", "json", False, ""),
+    assert listed(document, select="Other") == [
+        ("status", "string", False, ["A"]),
+        ("inner", "json", False, None),
     ]
 
 
@@ -599,7 +597,7 @@ def test_records_may_refer_to_each_other() -> None:
 
 def test_a_type_written_as_an_object_with_a_name_is_a_reference_too() -> None:
     document = record(a=STATUS, b={"type": "Status"})
-    assert fields(document)[1] == ("b", "string", False, "One of: NEW, PAID, SHIPPED")
+    assert listed(document)[1] == ("b", "string", False, ["NEW", "PAID", "SHIPPED"])
 
 
 def test_a_fixed_type_used_by_name_keeps_its_logical_type() -> None:
@@ -643,9 +641,9 @@ def test_the_same_name_in_two_namespaces_is_two_types() -> None:
         enum("Status", "B", namespace="y"),
         named("Row", ("s", "x.Status"), ("t", "y.Status")),
     ]
-    assert fields(document) == [
-        ("s", "string", False, "One of: A"),
-        ("t", "string", False, "One of: B"),
+    assert listed(document) == [
+        ("s", "string", False, ["A"]),
+        ("t", "string", False, ["B"]),
     ]
 
 
@@ -768,7 +766,7 @@ def test_a_record_can_be_selected_wherever_it_is_defined(where: str) -> None:
 @pytest.mark.parametrize("where", WHERE)
 def test_a_type_defined_anywhere_can_be_used_by_name_after_it(where: str) -> None:
     document = record(holder=WHERE[where](enum("Status", "NEW")), again="Status")
-    assert fields(document)[1] == ("again", "string", False, "One of: NEW")
+    assert listed(document)[1] == ("again", "string", False, ["NEW"])
 
 
 def test_an_error_type_is_a_record() -> None:

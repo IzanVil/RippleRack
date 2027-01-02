@@ -1,4 +1,4 @@
-"""What each SQL data type makes of a column: a RippleRack type, and a note for the description.
+"""What each SQL data type makes of a column: a RippleRack type, and the values of an enum.
 
 The tables below are the heart of the importer. A type is in one of three places: the plain
 table, when the type alone decides; the special cases, when its parameters, its dialect or the
@@ -15,8 +15,8 @@ from dataclasses import dataclass
 
 from sqlglot import exp
 
-from ripplerack.importers.common import values_note
-from ripplerack.models import FieldType
+from ripplerack.importers.common import closed_list
+from ripplerack.models import FieldType, FieldValue
 
 T = exp.DType
 
@@ -38,7 +38,7 @@ _PLAIN_GROUPS: dict[FieldType, tuple[T, ...]] = {
         *(T.BLOB, T.TINYBLOB, T.MEDIUMBLOB, T.LONGBLOB),
         *(T.TIME, T.TIMETZ, T.TIME_NS, T.INTERVAL),
         *(T.INET, T.IPADDRESS, T.IPPREFIX, T.IPV4, T.IPV6),
-        *(T.ENUM8, T.ENUM16, T.SET),
+        T.SET,
     ),
     FieldType.DATE: (T.DATE, T.DATE32),
     FieldType.TIMESTAMP: (
@@ -87,7 +87,7 @@ class ColumnType:
     """What the type of a column says about the field."""
 
     type: FieldType
-    note: str = ""  # the values of an enum, to be added to the description
+    values: list[FieldValue] | None = None
 
 
 def column_type(kind: exp.DataType, dialect: str | None, enums: EnumValues) -> ColumnType:
@@ -133,9 +133,17 @@ def _tinyint(kind: exp.DataType, dialect: str | None, enums: EnumValues) -> Colu
 
 
 def _enum(kind: exp.DataType, dialect: str | None, enums: EnumValues) -> ColumnType:
-    """An enum written in the column: text, with its values in the description."""
-    values = [value.name for value in kind.expressions]
-    return ColumnType(FieldType.STRING, values_note(values, "One of"))
+    """An enum written in the column: text, with its values."""
+    return _text_of(values_of(kind))
+
+
+def values_of(enum: exp.DataType) -> list[str]:
+    """The values of an enum, without the numbers that ClickHouse gives them."""
+    return [value.name for value in enum.expressions]
+
+
+def _text_of(values: list[str]) -> ColumnType:
+    return ColumnType(FieldType.STRING, closed_list(FieldType.STRING, values))
 
 
 def _user_defined(kind: exp.DataType, dialect: str | None, enums: EnumValues) -> ColumnType:
@@ -143,7 +151,7 @@ def _user_defined(kind: exp.DataType, dialect: str | None, enums: EnumValues) ->
     name = _type_name(kind.args.get("kind"))
     values = enums(name)
     if values is not None:
-        return ColumnType(FieldType.STRING, values_note(values, "One of"))
+        return _text_of(values)
     text_type = _TEXT_TYPES.get(name[-1].lower()) if name else None
     if text_type is None:
         raise NoEquivalentError(
@@ -175,6 +183,8 @@ SPECIAL_TYPES = (
     T.BIT,
     T.TINYINT,
     T.ENUM,
+    T.ENUM8,
+    T.ENUM16,
     T.USERDEFINED,
     T.LOWCARDINALITY,
 )
@@ -184,6 +194,8 @@ _SPECIAL_CASES: dict[T, Callable[[exp.DataType, str | None, EnumValues], ColumnT
     T.BIT: _bit,
     T.TINYINT: _tinyint,
     T.ENUM: _enum,
+    T.ENUM8: _enum,
+    T.ENUM16: _enum,
     T.USERDEFINED: _user_defined,
     T.LOWCARDINALITY: _low_cardinality,
 }

@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A field of a schema can list the values it may hold: `values: [pending, paid]`, for `string` and
+  `integer` fields. Adding a value, or taking the list away, is a major change that breaks the
+  pipelines that read the field, like making it nullable; removing a value, or declaring a list, is
+  minor. `impact`, `diff` and `--fail-on-breaking` use it, the JSON has a new kind of change,
+  `values_changed`, and a `values` key in `schema.fields`, and the page of `graph -F html` shows the
+  values. A file without `values` gives the same levels, severities and exit codes as before.
+- The SQL importer reads the values of the `Enum8` and `Enum16` of ClickHouse, which were lost.
+
+### Changed
+
+- `import` writes the values of an enum as `values`, and no longer in the description, for the
+  three formats. A change in them used to be a patch, or nothing at all from the eleventh value on.
+  The first import after upgrading shows the new list as a minor change that breaks nobody.
+  RippleRack 0.2.7 and earlier refuse a file with `values`, so upgrade the GitHub Action along with
+  the command. An `enum` of decimals, booleans, dates or values of several kinds stays in the
+  description.
+- The SQL importer refuses a column whose enum is changed by an `ALTER TYPE ... ADD VALUE` or
+  `RENAME VALUE` in the same file, as it does with an `ALTER TABLE`, instead of giving values that
+  are out of date. With `--lenient` it is a `json` field and a warning.
+
 ### Fixed
 
 - `simulate` takes down a component named twice with `--fail` once: `failed` in the JSON lists it

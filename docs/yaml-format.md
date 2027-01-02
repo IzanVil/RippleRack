@@ -59,12 +59,23 @@ dependencies:
 |---------------|---------|
 | `name`        | The field name; unique within its schema. |
 | `type`        | One of `string`, `integer`, `float`, `boolean`, `timestamp`, `date` or `json`. |
+| `values`      | Every value the field may hold, for a field that holds one of a closed list. Only for `string` and `integer`; without it, any value of the type will do. |
 | `nullable`    | `false` (the default) makes the field *required*: it holds a value of type `T`. `true` makes it *optional*: it holds either a `T` value or `None`. |
 | `description` | Free text. |
 
-`nullable` is the only way a schema says that a field is optional. Changing it, like every
-other change to a schema, is classified by the
-[SemVer rules](concepts.md#schema-semver-rules).
+`nullable` is the only way a schema says that a field is optional, and `values` the only way it
+says that a list is closed. Changing either, like every other change to a schema, is classified
+by the [SemVer rules](concepts.md#schema-semver-rules).
+
+```yaml
+      fields:
+        - {name: status, type: string, values: [pending, paid, 'no']}
+        - {name: priority, type: integer, values: [1, 2, 3], nullable: true}
+```
+
+A list has at least one value and none twice. Write in quotes the text that YAML reads as
+something else, such as `no`, `on` or a date. `null` is never listed: that is what `nullable`
+says.
 
 ## Pipeline flow
 

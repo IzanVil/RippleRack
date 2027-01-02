@@ -194,7 +194,7 @@ Each entry of `changes`:
 
 | key            | type           | description |
 |----------------|----------------|-------------|
-| `kind`         | string         | `field_added`, `field_removed`, `type_changed`, `nullability_changed`, `description_changed` or `fields_reordered`. |
+| `kind`         | string         | `field_added`, `field_removed`, `type_changed`, `nullability_changed`, `values_changed`, `description_changed` or `fields_reordered`. |
 | `level`        | string         | `patch`, `minor` or `major`. |
 | `field`        | string \| null | The field concerned; `null` for `fields_reordered`. |
 | `message`      | string         | Human-readable description. |
@@ -302,8 +302,9 @@ strings, with two exceptions:
 
 * `inputs` is a list of `{pipeline, fields}` sorted by `pipeline`; `fields` is a sorted
   list of field names, or `null` when the consumer reads every field.
-* `schema.fields` is a list of `{name, type, nullable, description}` in declaration
-  order. The field-by-field analysis is in `schemaChanges`.
+* `schema.fields` is a list of `{name, type, values, nullable, description}` in declaration
+  order; `values` is a list, or `null` for a field that lists none. The field-by-field analysis
+  is in `schemaChanges`.
 
 The order in which things are listed in the YAML files never matters.
 

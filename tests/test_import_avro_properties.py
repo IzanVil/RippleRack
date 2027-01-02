@@ -94,17 +94,9 @@ namespaces = st.one_of(
 symbols = st.from_regex(r"[A-Z][A-Z0-9_]{0,5}", fullmatch=True)
 docs = st.one_of(st.none(), st.text(max_size=20), st.sampled_from(["  Total\n in cents ", "x"]))
 
-# The type of a field, the type it has to give, and the note it has to add to the description.
-Typed = tuple[Any, str, str]
-Defined = list[tuple[str, str, str]]  # the types defined so far: name, result, note
-
-
-def note_of(listed: list[str]) -> str:
-    """What an enum with these symbols has to add to the description."""
-    if not listed:
-        return ""
-    shown = ", ".join(listed[:10])
-    return f"One of: {shown}" + (f", … ({len(listed)} values)" if len(listed) > 10 else "")
+# The type of a field, the type it has to give, and the values it has to list.
+Typed = tuple[Any, str, list[str] | None]
+Defined = list[tuple[str, str, list[str] | None]]  # the types defined so far: name, result, values
 
 
 # Each kind of type is a strategy that takes the position of the field in the record, the types
@@ -115,7 +107,7 @@ def note_of(listed: list[str]) -> str:
 @st.composite
 def plain_type(draw: st.DrawFn, index: int, defined: Defined, namespace: str | None) -> Typed:
     name = draw(st.sampled_from(sorted(SIMPLE)))
-    return name, SIMPLE[name], ""
+    return name, SIMPLE[name], None
 
 
 @st.composite
@@ -123,27 +115,27 @@ def attributed_type(draw: st.DrawFn, index: int, defined: Defined, namespace: st
     """A plain type written as an object, with an attribute that nothing reads."""
     name = draw(st.sampled_from(sorted(SIMPLE)))
     extra = {draw(st.sampled_from(HARMLESS)): draw(st.integers(0, 3))}
-    return {"type": name, **extra}, SIMPLE[name], ""
+    return {"type": name, **extra}, SIMPLE[name], None
 
 
 @st.composite
 def fitting_type(draw: st.DrawFn, index: int, defined: Defined, namespace: str | None) -> Typed:
     base, extra, result = draw(st.sampled_from(FITTING))
-    return {"type": base, **extra}, result, ""
+    return {"type": base, **extra}, result, None
 
 
 @st.composite
 def ignored_type(draw: st.DrawFn, index: int, defined: Defined, namespace: str | None) -> Typed:
     base, extra = draw(st.sampled_from(IGNORED))
-    return {"type": base, **extra}, SIMPLE[base], ""
+    return {"type": base, **extra}, SIMPLE[base], None
 
 
 @st.composite
 def enum_type(draw: st.DrawFn, index: int, defined: Defined, namespace: str | None) -> Typed:
     listed = draw(st.lists(symbols, unique=True, max_size=12))
     name = f"E{index}"
-    defined.append((name, "string", note_of(listed)))
-    return {"type": "enum", "name": name, "symbols": listed}, "string", note_of(listed)
+    defined.append((name, "string", listed or None))
+    return {"type": "enum", "name": name, "symbols": listed}, "string", listed or None
 
 
 @st.composite
@@ -159,17 +151,17 @@ def fixed_type(draw: st.DrawFn, index: int, defined: Defined, namespace: str | N
         definition["logicalType"] = logical
     if logical == "decimal":
         definition["precision"] = 5
-    defined.append((name, result, ""))
-    return definition, result, ""
+    defined.append((name, result, None))
+    return definition, result, None
 
 
 @st.composite
 def record_type(draw: st.DrawFn, index: int, defined: Defined, namespace: str | None) -> Typed:
     name = f"R{index}"
     inner = [{"name": "x", "type": draw(st.sampled_from(sorted(SIMPLE)))}]
-    defined.append((name, "json", ""))
+    defined.append((name, "json", None))
     kind = draw(st.sampled_from(["record", "error"]))
-    return {"type": kind, "name": name, "fields": inner}, "json", ""
+    return {"type": kind, "name": name, "fields": inner}, "json", None
 
 
 @st.composite
@@ -180,20 +172,20 @@ def container_type(draw: st.DrawFn, index: int, defined: Defined, namespace: str
     if draw(st.booleans()):
         listed = draw(st.lists(symbols, unique=True, max_size=12))
         contents = {"type": "enum", "name": f"E{index}", "symbols": listed}
-        defined.append((f"E{index}", "string", note_of(listed)))
-    return {"type": kind, "items" if kind == "array" else "values": contents}, "json", ""
+        defined.append((f"E{index}", "string", listed or None))
+    return {"type": kind, "items" if kind == "array" else "values": contents}, "json", None
 
 
 @st.composite
 def reference_type(draw: st.DrawFn, index: int, defined: Defined, namespace: str | None) -> Typed:
     """A type defined earlier, named as a name, as a full name or as an object."""
-    name, result, note = draw(st.sampled_from(defined))
+    name, result, values = draw(st.sampled_from(defined))
     spelling = draw(st.sampled_from(["name", "object", "full name"]))
     if spelling == "object":
-        return {"type": name}, result, note
+        return {"type": name}, result, values
     if spelling == "full name" and namespace:
-        return f"{namespace}.{name}", result, note
-    return name, result, note
+        return f"{namespace}.{name}", result, values
+    return name, result, values
 
 
 TYPES = [
@@ -220,7 +212,7 @@ def a_type(draw: st.DrawFn, index: int, defined: Defined, namespace: str | None)
     return draw(draw(st.sampled_from(kinds))(index, defined, namespace))
 
 
-Expected = tuple[str, str, bool, str]  # name, type, nullable, description of a field
+Expected = tuple[str, str, bool, list[str] | None, str]  # name, type, nullable, values, description
 
 
 @st.composite
@@ -228,7 +220,7 @@ def a_field(
     draw: st.DrawFn, index: int, name: str, defined: Defined, namespace: str | None
 ) -> tuple[dict[str, Any], Expected]:
     """A field, with its type alone or in a union with ``null``, and what it has to give."""
-    type_, result, note = draw(a_type(index, defined, namespace))
+    type_, result, values = draw(a_type(index, defined, namespace))
     wrap = draw(st.sampled_from(["plain", "null first", "null last", "alone"]))
     field_type: Any = {
         "plain": type_,
@@ -237,17 +229,17 @@ def a_field(
         "alone": [type_],
     }[wrap]
     field: dict[str, Any] = {"name": name, "type": field_type}
-    description = note
-    doc = draw(docs) if not note else None  # an enum with a doc is tested by example
+    description = ""
+    doc = draw(docs)
     if doc is not None:
         field["doc"] = doc
         description = " ".join(doc.split())
-    return field, (name, result, wrap in ("null first", "null last"), description)
+    return field, (name, result, wrap in ("null first", "null last"), values, description)
 
 
 @st.composite
 def model_records(draw: st.DrawFn) -> tuple[dict[str, Any], list[Expected]]:
-    """A record, and ``(name, type, nullable, description)`` of each field it has to give."""
+    """A record, and what each of its fields has to give."""
     names = draw(st.lists(field_names, unique=True, min_size=1, max_size=8))
     namespace = draw(namespaces)
     defined: Defined = []
@@ -267,21 +259,22 @@ def model_records(draw: st.DrawFn) -> tuple[dict[str, Any], list[Expected]]:
     return document, [expected for _, expected in made]
 
 
-def read(document: Any, **options: Any) -> list[tuple[str, str, bool, str]]:
-    schema = from_avro(document, source="fuzz.avsc", **options).schema
-    return [(f.name, str(f.type), f.nullable, f.description) for f in schema.fields]
+def read(document: Any, **options: Any) -> list[Expected]:
+    return expected_of(from_avro(document, source="fuzz.avsc", **options).schema)
+
+
+def expected_of(schema: Schema) -> list[Any]:
+    return [(f.name, str(f.type), f.nullable, f.values, f.description) for f in schema.fields]
 
 
 @settings(max_examples=200)
 @given(model=model_records(), lenient=st.booleans())
 def test_a_record_gives_exactly_the_fields_it_was_built_to_give(
-    model: tuple[dict[str, Any], list[tuple[str, str, bool, str]]], lenient: bool
+    model: tuple[dict[str, Any], list[Expected]], lenient: bool
 ) -> None:
     document, expected = model
     result = from_avro(document, source="fuzz.avsc", lenient=lenient)
-    assert [(f.name, str(f.type), f.nullable, f.description) for f in result.schema.fields] == (
-        expected
-    )
+    assert expected_of(result.schema) == expected
     assert result.issues == ()  # nothing in a record like this needs a warning
     assert Schema.model_validate(yaml.safe_load(render_schema_yaml(result.schema))) == (
         result.schema
@@ -290,7 +283,7 @@ def test_a_record_gives_exactly_the_fields_it_was_built_to_give(
 
 @given(model=model_records())
 def test_the_text_of_a_record_says_what_the_record_does(
-    model: tuple[dict[str, Any], list[tuple[str, str, bool, str]]],
+    model: tuple[dict[str, Any], list[Expected]],
 ) -> None:
     document, _ = model
     assert import_avro(json.dumps(document), source="x.avsc") == from_avro(
@@ -468,7 +461,7 @@ def test_attributes_the_importer_does_not_read_change_nothing(
 @settings(max_examples=100)
 @given(data=st.data(), model=model_records())
 def test_attributes_the_importer_does_not_read_change_nothing_in_a_record_either(
-    data: st.DataObject, model: tuple[dict[str, Any], list[tuple[str, str, bool, str]]]
+    data: st.DataObject, model: tuple[dict[str, Any], list[Expected]]
 ) -> None:
     document, expected = model
     assert read(data.draw(with_harmless_attributes(document))) == expected
@@ -581,12 +574,12 @@ def test_a_union_gives_a_field_only_when_it_has_one_type_besides_null(
         expected = read(
             {"type": "record", "name": "R", "fields": [{"name": "a", "type": kinds[0]}]}
         )
-        [(name, field_type, _, description)] = expected
-        assert read(document) == [(name, field_type, has_null, description)]
+        [(name, field_type, _, _, description)] = expected
+        assert read(document) == [(name, field_type, has_null, None, description)]
     else:
         refused = outcome(lambda: from_avro(document, source="f.avsc"))
         assert refused[:2] == ("refused", ErrorCode.UNSUPPORTED_AVRO_SCHEMA)
-        assert read(document, lenient=True) == [("a", "json", has_null, "")]
+        assert read(document, lenient=True) == [("a", "json", has_null, None, "")]
 
 
 # ------------------------------------------------------ what is refused and what is forgiven
@@ -627,7 +620,7 @@ FORGIVEN: list[tuple[Any, bool]] = [
 @given(data=st.data(), model=model_records(), lenient=st.booleans())
 def test_what_is_not_valid_is_refused_in_both_modes(
     data: st.DataObject,
-    model: tuple[dict[str, Any], list[tuple[str, str, bool, str]]],
+    model: tuple[dict[str, Any], list[Expected]],
     lenient: bool,
 ) -> None:
     document, _ = model
@@ -643,7 +636,7 @@ def test_what_is_not_valid_is_refused_in_both_modes(
 @given(data=st.data(), model=model_records(), lenient=st.booleans())
 def test_a_field_declared_twice_is_refused_in_both_modes(
     data: st.DataObject,
-    model: tuple[dict[str, Any], list[tuple[str, str, bool, str]]],
+    model: tuple[dict[str, Any], list[Expected]],
     lenient: bool,
 ) -> None:
     document, expected = model
@@ -656,7 +649,7 @@ def test_a_field_declared_twice_is_refused_in_both_modes(
 @settings(max_examples=150)
 @given(data=st.data(), model=model_records())
 def test_a_field_with_no_equivalent_is_refused_or_imported_as_json(
-    data: st.DataObject, model: tuple[dict[str, Any], list[tuple[str, str, bool, str]]]
+    data: st.DataObject, model: tuple[dict[str, Any], list[Expected]]
 ) -> None:
     document, expected = model
     type_, nullable = data.draw(st.sampled_from(FORGIVEN))
@@ -665,10 +658,8 @@ def test_a_field_with_no_equivalent_is_refused_or_imported_as_json(
 
     assert outcome(lambda: from_avro(document, source="f.avsc"))[:2] == ("refused", UNSUPPORTED)
     result = from_avro(document, source="f.avsc", lenient=True)
-    wanted = [*expected[:position], ("odd_field", "json", nullable, ""), *expected[position:]]
-    assert [(f.name, str(f.type), f.nullable, f.description) for f in result.schema.fields] == (
-        wanted
-    )
+    wanted = [*expected[:position], ("odd_field", "json", nullable, None, ""), *expected[position:]]
+    assert expected_of(result.schema) == wanted
     [issue] = result.issues
     assert (issue.code, issue.pointer) == (IssueCode.DEGRADED_TO_JSON, f"#/fields/{position}/type")
 
@@ -682,7 +673,7 @@ def test_a_field_with_no_equivalent_is_refused_or_imported_as_json(
     source=st.sampled_from(["a.avsc", "<stdin>", "dir/Other-Name.avsc", "C:\\x\\Y z.avsc"]),
 )
 def test_the_name_of_the_schema_comes_from_the_record_and_only_then_from_the_file(
-    model: tuple[dict[str, Any], list[tuple[str, str, bool, str]]], source: str
+    model: tuple[dict[str, Any], list[Expected]], source: str
 ) -> None:
     document, _ = model
     name = from_avro(document, source=source).schema.name

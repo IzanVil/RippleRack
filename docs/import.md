@@ -21,10 +21,10 @@ A RippleRack schema is a flat list of fields, each with one of seven types and a
 flag. A JSON Schema can say much more, so some of it cannot be carried over. Four limits are
 worth knowing before you rely on the importer:
 
-1. **Enum values are not modelled structurally.** The allowed values are written into the
-   field's `description` (`One of: pending, paid`). A change in the values of an enum is
-   therefore seen as a change of description, which is a *patch*, even though in practice it
-   can break consumers that assume a closed set of values.
+1. **Only the values of text and whole numbers are compared.** An `enum` of decimals, booleans,
+   dates or values of several kinds is written into the field's `description`
+   (`One of: 0.5, 1.5`). A change in it is therefore seen as a change of description, which is a
+   *patch*, even though in practice it can break consumers that assume a closed set of values.
 2. **Nested objects and arrays are mapped to `json`.** Each one is a single field and RippleRack
    does not look inside it. A change *inside* a nested object or array, such as removing
    `address.street`, is not detected. Removing `address` itself is.
@@ -139,29 +139,30 @@ Each property of the root object becomes a field, in the order of the file. This
 how one property is read. Its schema is the first column; whether `required` lists the property
 is the second. The rest is the field that comes out.
 
-| Property schema | In `required` | `type` | `nullable` | `description` |
-|-----------------|---------------|--------|------------|---------------|
-| `{"type": "string"}` | yes | `string` | `false` | — |
-| `{"type": "string"}` | no | `string` | `true` | — |
-| `{"type": "string", "format": "date-time"}` | yes | `timestamp` | `false` | — |
-| `{"type": "string", "format": "date"}` | yes | `date` | `false` | — |
-| `{"type": "string", "format": "uuid"}` | yes | `string` | `false` | — |
-| `{"type": "integer"}` | yes | `integer` | `false` | — |
-| `{"type": "number"}` | yes | `float` | `false` | — |
-| `{"type": "boolean"}` | yes | `boolean` | `false` | — |
-| `{"type": "object", "properties": {"street": {"type": "string"}}}` | yes | `json` | `false` | — |
-| `{"type": "array", "items": {"type": "string"}}` | yes | `json` | `false` | — |
-| `{}` | yes | `json` | `false` | — |
-| `{"type": ["string", "null"]}` | yes | `string` | `true` | — |
-| `{"anyOf": [{"type": "integer"}, {"type": "null"}]}` | yes | `integer` | `true` | — |
-| `{"type": "string", "nullable": true}` | yes | `string` | `true` | — |
-| `{"enum": ["pending", "paid"]}` | yes | `string` | `false` | `One of: pending, paid` |
-| `{"type": "integer", "enum": [1, 2, 3]}` | yes | `integer` | `false` | `One of: 1, 2, 3` |
-| `{"const": "EUR"}` | yes | `string` | `false` | `Always: EUR` |
-| `{"type": "string", "description": "Customer name"}` | yes | `string` | `false` | `Customer name` |
-| `{"type": "string", "title": "Customer name"}` | yes | `string` | `false` | — |
-| `{"type": "string", "description": "Status", "enum": ["new", "done"]}` | yes | `string` | `false` | `Status. One of: new, done` |
-| `{"type": "string", "minLength": 1, "pattern": "^a"}` | yes | `string` | `false` | — |
+| Property schema | In `required` | `type` | `nullable` | `values` | `description` |
+|-----------------|---------------|--------|------------|----------|---------------|
+| `{"type": "string"}` | yes | `string` | `false` | — | — |
+| `{"type": "string"}` | no | `string` | `true` | — | — |
+| `{"type": "string", "format": "date-time"}` | yes | `timestamp` | `false` | — | — |
+| `{"type": "string", "format": "date"}` | yes | `date` | `false` | — | — |
+| `{"type": "string", "format": "uuid"}` | yes | `string` | `false` | — | — |
+| `{"type": "integer"}` | yes | `integer` | `false` | — | — |
+| `{"type": "number"}` | yes | `float` | `false` | — | — |
+| `{"type": "boolean"}` | yes | `boolean` | `false` | — | — |
+| `{"type": "object", "properties": {"street": {"type": "string"}}}` | yes | `json` | `false` | — | — |
+| `{"type": "array", "items": {"type": "string"}}` | yes | `json` | `false` | — | — |
+| `{}` | yes | `json` | `false` | — | — |
+| `{"type": ["string", "null"]}` | yes | `string` | `true` | — | — |
+| `{"anyOf": [{"type": "integer"}, {"type": "null"}]}` | yes | `integer` | `true` | — | — |
+| `{"type": "string", "nullable": true}` | yes | `string` | `true` | — | — |
+| `{"enum": ["pending", "paid"]}` | yes | `string` | `false` | `["pending", "paid"]` | — |
+| `{"type": "integer", "enum": [1, 2, 3]}` | yes | `integer` | `false` | `[1, 2, 3]` | — |
+| `{"const": "EUR"}` | yes | `string` | `false` | `["EUR"]` | — |
+| `{"type": "string", "description": "Customer name"}` | yes | `string` | `false` | — | `Customer name` |
+| `{"type": "string", "title": "Customer name"}` | yes | `string` | `false` | — | — |
+| `{"type": "string", "description": "Status", "enum": ["new", "done"]}` | yes | `string` | `false` | `["new", "done"]` | `Status` |
+| `{"type": "number", "enum": [0.5, 1.5]}` | yes | `float` | `false` | — | `One of: 0.5, 1.5` |
+| `{"type": "string", "minLength": 1, "pattern": "^a"}` | yes | `string` | `false` | — | — |
 
 In words:
 
@@ -174,11 +175,14 @@ In words:
 * **`json` is for everything with structure.** Objects, arrays and schemas that say nothing
   about their type are `json` fields, and nested objects are not flattened (see the
   [limitations](#known-limitations)).
+* **Values.** The values of an `enum`, or the one of a `const`, are the
+  [`values`](yaml-format.md#schema-fields) of the field when they are all text or all whole numbers,
+  like the field: every one of them, once and in order. `null` is not listed, because `nullable`
+  carries it. A field of any other type cannot list its values, so they are added after the
+  description: up to ten, then a count (`One of: 0.5, 1.5`, or `Always: 1.5` for a `const`).
 * **Descriptions.** `description` is used, with whitespace reduced to single spaces so that it fits
   on one line. A property without one gives a field without one: its `title` is ignored, because it
-  mostly repeats the name. Enum values are added after the description: up to ten, then a count
-  (`One of: 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, … (25 values)`). `null` is not listed, because
-  `nullable` carries it.
+  mostly repeats the name.
 * **Names.** A property name that is not a valid field name (letters, digits, `_`, `.` and `-`:
   no spaces, accents or `@`) is an error. It is never renamed or skipped, because either would
   change the contract without anyone noticing.
@@ -223,7 +227,7 @@ has a value of the wrong shape, such as a `required` that is not a list of strin
 **Everything else is ignored without a warning**: value constraints (`minimum`, `maxLength`,
 `pattern`, `minItems`, `uniqueItems`...), annotations (`default`, `examples`, `deprecated`,
 `$comment`...), `not`, `if`, `patternProperties`, and keywords of a vendor or of a later draft.
-A RippleRack schema is made of types and nullability, and has nowhere to put them. The
+A RippleRack schema is made of types, values and nullability, and has nowhere to put them. The
 exception is `additionalProperties: false` and `unevaluatedProperties: false`, which get a
 warning.
 

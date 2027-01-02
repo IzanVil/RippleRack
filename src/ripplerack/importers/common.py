@@ -1,5 +1,5 @@
 """What every importer shares: reading JSON safely, naming a schema, pointing at the place a
-message is about, the notes an enum leaves in a description, and the report of what went wrong.
+message is about, the values an enum gives a field, and the report of what went wrong.
 
 The readers of the different formats differ in what they understand, not in how they report it,
 so a problem, a warning and the final error look the same whatever the format of the file.
@@ -15,11 +15,9 @@ from typing import Any, NoReturn
 from pydantic import ValidationError
 
 from ripplerack.importers.base import ImportIssue, ImportResult, IssueCode
-from ripplerack.models import Schema, SchemaField
+from ripplerack.models import VALUE_KINDS, FieldType, FieldValue, Schema, SchemaField
 from ripplerack.parser import ErrorCode, RippleRackError
 
-MAX_ENUM_VALUES = 10
-_LISTED = 10  # how many names a message lists before it counts the rest
 _NAME_SUFFIXES = (".json", ".schema", ".avsc", ".sql")
 
 
@@ -96,12 +94,6 @@ class Reader:
             lines.append(f"  hint: --lenient imports {self._unit} like these as json fields")
         code = self._invalid_code if invalid else self._unsupported_code
         raise RippleRackError("\n".join(lines), code)
-
-
-def listing(items: list[str]) -> str:
-    """The first few names, quoted, and how many more there are."""
-    text = ", ".join(repr(item) for item in items[:_LISTED])
-    return f"{text}, … ({len(items)} in all)" if len(items) > _LISTED else text
 
 
 def one_line(text: str) -> str:
@@ -219,36 +211,10 @@ def file_name(path: str) -> str:
     return re.split(r"[\\/]", path)[-1]
 
 
-def _show(value: Any) -> str:
-    if isinstance(value, str) and value.strip():
-        return one_line(value)
-    return json.dumps(value, ensure_ascii=False)
-
-
-def values_note(values: list[Any], label: str) -> str:
-    """``One of: a, b, c``: the values ``enum`` allows, as far as a description can hold them."""
-    unique: list[str] = []
-    seen: set[str] = set()
-    for value in values:
-        if value is None:  # null is carried by ``nullable``
-            continue
-        key = json.dumps(value, sort_keys=True)
-        if key not in seen:
-            seen.add(key)
-            unique.append(_show(value))
-    if not unique:
-        return ""
-    text = ", ".join(unique[:MAX_ENUM_VALUES])
-    if len(unique) > MAX_ENUM_VALUES:
-        text += f", … ({len(unique)} values)"
-    return f"{label}: {text}"
-
-
-def with_note(description: str, note: str) -> str:
-    """``description`` followed by ``note`` as another sentence."""
-    if not note:
-        return description
-    if not description:
-        return note
-    separator = " " if description.endswith((".", "!", "?")) else ". "
-    return f"{description}{separator}{note}"
+def closed_list(field_type: FieldType, values: list[Any]) -> list[FieldValue] | None:
+    """The distinct ``values`` if a field of this type can list them all; null is not a value."""
+    present = [value for value in values if value is not None]
+    kind = VALUE_KINDS.get(field_type)
+    if not present or any(type(value) is not kind for value in present):
+        return None
+    return list(dict.fromkeys(present))

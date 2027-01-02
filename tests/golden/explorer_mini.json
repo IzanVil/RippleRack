@@ -141,36 +141,42 @@
             {
               "name": "order_id",
               "type": "integer",
+              "values": null,
               "nullable": false,
               "description": ""
             },
             {
               "name": "customer_id",
               "type": "integer",
+              "values": null,
               "nullable": false,
               "description": ""
             },
             {
               "name": "amount",
               "type": "float",
+              "values": null,
               "nullable": false,
               "description": "Order total in original currency"
             },
             {
               "name": "currency",
               "type": "string",
+              "values": null,
               "nullable": false,
               "description": ""
             },
             {
               "name": "created_at",
               "type": "timestamp",
+              "values": null,
               "nullable": false,
               "description": ""
             },
             {
               "name": "coupon_code",
               "type": "string",
+              "values": null,
               "nullable": true,
               "description": ""
             }
@@ -199,24 +205,28 @@
             {
               "name": "order_id",
               "type": "integer",
+              "values": null,
               "nullable": false,
               "description": ""
             },
             {
               "name": "customer_segment",
               "type": "string",
+              "values": null,
               "nullable": false,
               "description": ""
             },
             {
               "name": "amount_eur",
               "type": "float",
+              "values": null,
               "nullable": false,
               "description": ""
             },
             {
               "name": "created_date",
               "type": "date",
+              "values": null,
               "nullable": false,
               "description": ""
             }
@@ -256,18 +266,21 @@
             {
               "name": "day",
               "type": "date",
+              "values": null,
               "nullable": false,
               "description": ""
             },
             {
               "name": "customer_segment",
               "type": "string",
+              "values": null,
               "nullable": false,
               "description": ""
             },
             {
               "name": "revenue_eur",
               "type": "float",
+              "values": null,
               "nullable": false,
               "description": ""
             }
@@ -305,18 +318,21 @@
             {
               "name": "customer_id",
               "type": "integer",
+              "values": null,
               "nullable": false,
               "description": ""
             },
             {
               "name": "lifetime_orders",
               "type": "integer",
+              "values": null,
               "nullable": false,
               "description": ""
             },
             {
               "name": "last_coupon",
               "type": "string",
+              "values": null,
               "nullable": true,
               "description": ""
             }

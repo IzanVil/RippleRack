@@ -8,6 +8,7 @@ so that a rule cannot change in one place without the other noticing.
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -33,19 +34,20 @@ ERRORS = {unwrap(row[0]) for row in table_under(GUIDE_TEXT, "## Errors")}
 
 def test_the_tables_have_their_rows() -> None:
     assert len(TRANSLATION) >= 50
-    assert all(len(row) == 5 for row in TRANSLATION)
+    assert all(len(row) == 6 for row in TRANSLATION)
     assert len(REFUSALS) >= 7
     assert all(len(row) == 4 for row in REFUSALS)
 
 
 @pytest.mark.parametrize("row", TRANSLATION, ids=[f"{row[0]} {row[1]}" for row in TRANSLATION])
 def test_the_importer_does_what_each_row_of_the_table_says(row: tuple[str, ...]) -> None:
-    dialect, column, field_type, nullable, description = row
+    dialect, column, field_type, nullable, values, description = row
     sql = f"CREATE TABLE t (value {unwrap(column)});"
     [field] = import_sql(sql, source="docs.sql", dialect=unwrap(dialect)).schema.fields
     assert field.name == "value"
     assert str(field.type) == unwrap(field_type)
     assert field.nullable is (unwrap(nullable) == "true")
+    assert field.values == (None if values == NO_VALUE else json.loads(unwrap(values)))
     assert field.description == ("" if description == NO_VALUE else unwrap(description))
 
 
@@ -76,7 +78,6 @@ def test_the_known_limitations_come_before_the_translation_table() -> None:
     for title in (
         "**Numbers, sizes and bytes lose their exactness.**",
         "**Arrays and structures are mapped to `json`.**",
-        "**Enum values are not modelled structurally.**",
         "**One table per import.**",
         "**The columns are the ones `CREATE TABLE` gives.**",
         "**The parser has its limits.**",

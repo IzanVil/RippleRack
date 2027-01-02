@@ -11,7 +11,7 @@ import pytest
 from ripplerack.importers.sql import import_sql, sql_dialects
 from ripplerack.importers.sql.problems import place
 from ripplerack.parser import ErrorCode, RippleRackError
-from tests.sql_helpers import fails, fields, issues
+from tests.sql_helpers import fails, fields, issues, listed
 
 INVALID = ErrorCode.INVALID_SQL
 UNSUPPORTED = ErrorCode.UNSUPPORTED_SQL
@@ -196,10 +196,10 @@ def test_a_name_or_version_the_model_rejects_is_a_validation_error() -> None:
 
 
 def test_a_pg_dump_gives_its_table_and_leaves_out_the_rest() -> None:
-    assert fields(DUMP, dialect="postgres") == [
-        ("id", "integer", False, ""),  # the primary key is added by ALTER TABLE
-        ("mood", "string", True, "One of: sad, ok"),
-        ("note", "string", True, ""),
+    assert listed(DUMP, dialect="postgres") == [
+        ("id", "integer", False, None),  # the primary key is added by ALTER TABLE
+        ("mood", "string", True, ["sad", "ok"]),
+        ("note", "string", True, None),
     ]
 
 

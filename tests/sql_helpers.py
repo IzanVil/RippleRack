@@ -24,6 +24,19 @@ def one(column: str, **options: Any) -> tuple[str, bool, str]:
     return field_type, nullable, description
 
 
+def listed(sql: str, **options: Any) -> list[tuple[str, str, bool, list[Any] | None]]:
+    """``(name, type, nullable, values)`` of every imported field, with no note about the values."""
+    result = import_sql(sql, source="test.sql", **options)
+    assert not any("One of" in f.description for f in result.schema.fields)
+    return [(f.name, str(f.type), f.nullable, f.values) for f in result.schema.fields]
+
+
+def one_listed(column: str, **options: Any) -> tuple[str, bool, list[Any] | None]:
+    """``(type, nullable, values)`` of a single column called ``c``, written as ``column``."""
+    [(_, field_type, nullable, values)] = listed(f"CREATE TABLE t (c {column});", **options)
+    return field_type, nullable, values
+
+
 def issues(sql: str, **options: Any) -> list[ImportIssue]:
     return list(import_sql(sql, source="test.sql", **options).issues)
 

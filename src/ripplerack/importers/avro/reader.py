@@ -13,15 +13,14 @@ from ripplerack.importers.common import (
     Reader,
     ReadError,
     child,
+    closed_list,
     describe,
-    listing,
     name_schema,
     one_line,
-    values_note,
-    with_note,
 )
-from ripplerack.models import FieldType, SchemaField
+from ripplerack.models import FieldType, FieldValue, SchemaField
 from ripplerack.parser import ErrorCode
+from ripplerack.text import listing
 
 _PLAIN_TYPES = {
     "boolean": FieldType.BOOLEAN,
@@ -40,7 +39,7 @@ class _Translated:
 
     type: FieldType
     nullable: bool = False
-    note: str = ""  # the symbols of an enum, to be added to the description
+    values: list[FieldValue] | None = None
 
 
 class AvroReader(Reader):
@@ -100,8 +99,9 @@ class AvroReader(Reader):
         return SchemaField(
             name=name,
             type=translated.type,
+            values=translated.values,
             nullable=translated.nullable,
-            description=with_note(description, translated.note),
+            description=description,
         )
 
     def _translated(
@@ -149,7 +149,7 @@ class AvroReader(Reader):
             raise unsupported(pointer, f"the union [{shown}] mixes several types in one field")
         index, branch = others[0]
         inner = self._type(branch, namespace, child(pointer, index))
-        return _Translated(inner.type, len(others) < len(branches), inner.note)
+        return _Translated(inner.type, len(others) < len(branches), inner.values)
 
     def _by_name(self, name: str, namespace: str | None, pointer: str) -> _Translated:
         """A type written as a name: a primitive, or a type that the file defines."""
@@ -173,7 +173,8 @@ class AvroReader(Reader):
         if kind == "fixed":
             return _Translated(logical_type(kind, schema) or FieldType.STRING)
         if kind == "enum":
-            return _Translated(FieldType.STRING, note=values_note(schema["symbols"], "One of"))
+            values = closed_list(FieldType.STRING, schema["symbols"])
+            return _Translated(FieldType.STRING, values=values)
         if kind in RECORDS or kind in HOLDS:
             _check_holds(kind, schema, pointer)
             return _Translated(FieldType.JSON)

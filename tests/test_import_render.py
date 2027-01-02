@@ -111,3 +111,31 @@ def test_names_that_look_like_other_yaml_types_come_back_as_the_same_text(name: 
 def test_descriptions_come_back_as_the_same_text(text: str) -> None:
     schema = make_schema("1.0.0", {"name": "a", "description": text})
     assert load_back(schema) == schema
+
+
+def test_a_field_with_values_stays_on_one_line_like_the_others() -> None:
+    schema = make_schema(
+        "1.0.0",
+        {"name": "id", "type": "integer"},
+        {
+            "name": "status",
+            "values": ["new", "no", "1", "a, b"],
+            "nullable": True,
+            "description": "d",
+        },
+        {"name": "size", "type": "integer", "values": [1, 2]},
+    )
+    assert render_schema_yaml(schema).splitlines()[3:] == [
+        "  - {name: id, type: integer}",
+        "  - {name: status, type: string, values: [new, 'no', '1', 'a, b'], nullable: true, "
+        "description: d}",
+        "  - {name: size, type: integer, values: [1, 2]}",
+    ]
+
+
+def test_every_value_comes_back_as_the_same_text_from_a_single_line() -> None:
+    values = [*TRICKY_NAMES, *(text for text in TRICKY_TEXT if text not in TRICKY_NAMES), ""]
+    schema = make_schema("1.0.0", {"name": "a", "values": values})
+    text = render_schema_yaml(schema)
+    assert load_back(schema) == schema
+    assert len(text.splitlines()) == 4
