@@ -15,7 +15,7 @@ An Avro schema has no version either, so the schema gets `--version`, or `1.0.0`
 ## Known limitations
 
 An Avro record is already close to a RippleRack schema: a list of fields, each with a type. But
-Avro says more than a schema file can hold. Five limits are worth knowing before you rely on the
+Avro says more than a schema file can hold. Four limits are worth knowing before you rely on the
 importer:
 
 1. **Decimals and bytes lose their exactness.** A `decimal` becomes `float`, so its precision
@@ -26,13 +26,9 @@ importer:
    RippleRack does not look inside it. A change *inside* a nested record, such as removing
    `address.street`, is not detected. Removing `address` itself is. A record that contains
    itself, as a tree does, is just one more `json` field.
-3. **Enum symbols are not modelled structurally.** The symbols are written into the field's
-   `description` (`One of: PENDING, PAID`). Adding or removing a symbol is therefore seen as a
-   change of description, which is a *patch*, even though in practice it can break consumers that
-   assume a closed set of values.
-4. **The namespace is not kept.** The schema is named after the record alone, so
+3. **The namespace is not kept.** The schema is named after the record alone, so
    `com.example.Order` and `com.other.Order` give the same name. Use `--name` when that matters.
-5. **One record per import.** An `.avsc` file can define many records, and each import produces
+4. **One record per import.** An `.avsc` file can define many records, and each import produces
    one schema. A file that defines several needs [`--select`](#several-records-in-one-file), and
    what the other records define is used only to resolve the names the chosen one refers to.
 
@@ -122,7 +118,7 @@ name: order_event
 version: 1.0.0
 fields:
   - {name: event_id, type: string}
-  - {name: status, type: string, description: 'One of: PENDING, PAID, REFUNDED'}
+  - {name: status, type: string, values: [PENDING, PAID, REFUNDED]}
   - {name: shipping, type: json}
   - {name: coupon, type: string, nullable: true}
 ```
@@ -164,37 +160,37 @@ The fields of the record become the fields of the schema, in the order of the fi
 shows how one field is read. Its Avro `type` is the first column and its `doc`, if it has one,
 the second; the rest is the field that comes out.
 
-| Avro `type` | `doc` | `type` | `nullable` | `description` |
-|-------------|-------|--------|------------|---------------|
-| `"string"` | — | `string` | `false` | — |
-| `"int"` | — | `integer` | `false` | — |
-| `"long"` | — | `integer` | `false` | — |
-| `"float"` | — | `float` | `false` | — |
-| `"double"` | — | `float` | `false` | — |
-| `"boolean"` | — | `boolean` | `false` | — |
-| `"bytes"` | — | `string` | `false` | — |
-| `{"type": "long", "logicalType": "timestamp-millis"}` | — | `timestamp` | `false` | — |
-| `{"type": "long", "logicalType": "local-timestamp-micros"}` | — | `timestamp` | `false` | — |
-| `{"type": "int", "logicalType": "date"}` | — | `date` | `false` | — |
-| `{"type": "string", "logicalType": "uuid"}` | — | `string` | `false` | — |
-| `{"type": "int", "logicalType": "time-millis"}` | — | `string` | `false` | — |
-| `{"type": "bytes", "logicalType": "decimal", "precision": 10, "scale": 2}` | — | `float` | `false` | — |
-| `{"type": "fixed", "name": "Hash", "size": 16}` | — | `string` | `false` | — |
-| `{"type": "enum", "name": "Status", "symbols": ["PENDING", "PAID"]}` | — | `string` | `false` | `One of: PENDING, PAID` |
-| `{"type": "record", "name": "Address", "fields": [{"name": "street", "type": "string"}]}` | — | `json` | `false` | — |
-| `{"type": "array", "items": "string"}` | — | `json` | `false` | — |
-| `{"type": "map", "values": "long"}` | — | `json` | `false` | — |
-| `["null", "string"]` | — | `string` | `true` | — |
-| `["string", "null"]` | — | `string` | `true` | — |
-| `["null", {"type": "long", "logicalType": "timestamp-millis"}]` | — | `timestamp` | `true` | — |
-| `["null", {"type": "enum", "name": "Status", "symbols": ["NEW"]}]` | — | `string` | `true` | `One of: NEW` |
-| `["string"]` | — | `string` | `false` | — |
-| `"string"` | `Customer name` | `string` | `false` | `Customer name` |
-| `{"type": "enum", "name": "Status", "symbols": ["NEW", "DONE"]}` | `Status` | `string` | `false` | `Status. One of: NEW, DONE` |
-| `{"type": "long", "logicalType": "vendor-specific"}` | — | `integer` | `false` | — |
-| `{"type": "int", "logicalType": "timestamp-millis"}` | — | `integer` | `false` | — |
-| `{"type": "bytes", "logicalType": "decimal"}` | — | `string` | `false` | — |
-| `{"type": "string", "default": "x", "aliases": ["y"]}` | — | `string` | `false` | — |
+| Avro `type` | `doc` | `type` | `nullable` | `values` | `description` |
+|-------------|-------|--------|------------|----------|---------------|
+| `"string"` | — | `string` | `false` | — | — |
+| `"int"` | — | `integer` | `false` | — | — |
+| `"long"` | — | `integer` | `false` | — | — |
+| `"float"` | — | `float` | `false` | — | — |
+| `"double"` | — | `float` | `false` | — | — |
+| `"boolean"` | — | `boolean` | `false` | — | — |
+| `"bytes"` | — | `string` | `false` | — | — |
+| `{"type": "long", "logicalType": "timestamp-millis"}` | — | `timestamp` | `false` | — | — |
+| `{"type": "long", "logicalType": "local-timestamp-micros"}` | — | `timestamp` | `false` | — | — |
+| `{"type": "int", "logicalType": "date"}` | — | `date` | `false` | — | — |
+| `{"type": "string", "logicalType": "uuid"}` | — | `string` | `false` | — | — |
+| `{"type": "int", "logicalType": "time-millis"}` | — | `string` | `false` | — | — |
+| `{"type": "bytes", "logicalType": "decimal", "precision": 10, "scale": 2}` | — | `float` | `false` | — | — |
+| `{"type": "fixed", "name": "Hash", "size": 16}` | — | `string` | `false` | — | — |
+| `{"type": "enum", "name": "Status", "symbols": ["PENDING", "PAID"]}` | — | `string` | `false` | `["PENDING", "PAID"]` | — |
+| `{"type": "record", "name": "Address", "fields": [{"name": "street", "type": "string"}]}` | — | `json` | `false` | — | — |
+| `{"type": "array", "items": "string"}` | — | `json` | `false` | — | — |
+| `{"type": "map", "values": "long"}` | — | `json` | `false` | — | — |
+| `["null", "string"]` | — | `string` | `true` | — | — |
+| `["string", "null"]` | — | `string` | `true` | — | — |
+| `["null", {"type": "long", "logicalType": "timestamp-millis"}]` | — | `timestamp` | `true` | — | — |
+| `["null", {"type": "enum", "name": "Status", "symbols": ["NEW"]}]` | — | `string` | `true` | `["NEW"]` | — |
+| `["string"]` | — | `string` | `false` | — | — |
+| `"string"` | `Customer name` | `string` | `false` | — | `Customer name` |
+| `{"type": "enum", "name": "Status", "symbols": ["NEW", "DONE"]}` | `Status` | `string` | `false` | `["NEW", "DONE"]` | `Status` |
+| `{"type": "long", "logicalType": "vendor-specific"}` | — | `integer` | `false` | — | — |
+| `{"type": "int", "logicalType": "timestamp-millis"}` | — | `integer` | `false` | — | — |
+| `{"type": "bytes", "logicalType": "decimal"}` | — | `string` | `false` | — | — |
+| `{"type": "string", "default": "x", "aliases": ["y"]}` | — | `string` | `false` | — | — |
 
 In words:
 
@@ -212,11 +208,11 @@ In words:
   sits on.
 * **`json` is for everything with structure.** Records, arrays and maps are `json` fields, and
   what is inside them is not read; see the [limitations](#known-limitations).
+* **Values.** The symbols of an enum are the [`values`](yaml-format.md#schema-fields) of the field,
+  every one of them and in order, so adding one is a change that breaks the pipelines that read it.
 * **Descriptions.** The `doc` of a field is its description, with whitespace reduced to single
   spaces so that it fits on one line. The `doc` of a record, of an enum or of a `fixed` is not
-  used. The symbols of an enum are added after the description: up to ten, then a count
-  (`One of: S0, S1, S2, S3, S4, S5, S6, S7, S8, S9, … (25 values)`). A `doc` that is not text is
-  an error.
+  used. A `doc` that is not text is an error.
 * **Names.** A field name must be a valid name (letters, digits, `_`, `.` and `-`; no spaces,
   accents or `@`). An Avro field name always is. One that is not is an error, never renamed or
   skipped, because either would change the contract without anyone noticing.

@@ -43,17 +43,18 @@ ERRORS = {unwrap(row[0]) for row in table_under(GUIDE_TEXT, "## Errors")}
 
 def test_the_tables_have_their_rows() -> None:
     assert len(TRANSLATION) >= 25
-    assert all(len(row) == 5 for row in TRANSLATION)
+    assert all(len(row) == 6 for row in TRANSLATION)
     assert len(REFUSALS) >= 8
     assert all(len(row) == 3 for row in REFUSALS)
 
 
 @pytest.mark.parametrize("row", TRANSLATION, ids=[row[0] for row in TRANSLATION])
 def test_the_importer_does_what_each_row_of_the_table_says(row: tuple[str, ...]) -> None:
-    type_cell, doc, field_type, nullable, description = row
+    type_cell, doc, field_type, nullable, values, description = row
     [field] = from_avro(one_field(type_cell, doc), source="docs.avsc").schema.fields
     assert str(field.type) == unwrap(field_type)
     assert field.nullable is (unwrap(nullable) == "true")
+    assert field.values == (None if values == NO_VALUE else json.loads(unwrap(values)))
     assert field.description == ("" if description == NO_VALUE else unwrap(description))
 
 
@@ -85,7 +86,6 @@ def test_the_known_limitations_come_before_the_translation_table() -> None:
     for title in (
         "**Decimals and bytes lose their exactness.**",
         "**Nested records, arrays and maps are mapped to `json`.**",
-        "**Enum symbols are not modelled structurally.**",
         "**The namespace is not kept.**",
         "**One record per import.**",
     ):

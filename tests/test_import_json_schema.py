@@ -33,6 +33,20 @@ def one(prop: Any, *, required: bool = True, **options: Any) -> tuple[str, bool,
     return field_type, nullable, description
 
 
+def listed(document: Any, **options: Any) -> list[tuple[str, str, bool, list[Any] | None]]:
+    """``(name, type, nullable, values)`` of every imported field, with no note about the values."""
+    result = from_json_schema(document, source="test.json", **options)
+    assert not any("One of" in f.description for f in result.schema.fields)
+    return [(f.name, str(f.type), f.nullable, f.values) for f in result.schema.fields]
+
+
+def one_listed(prop: Any) -> tuple[str, bool, list[Any] | None]:
+    """``(type, nullable, values)`` of a single required property called ``value``."""
+    document = {"type": "object", "properties": {"value": prop}, "required": ["value"]}
+    [(_, field_type, nullable, values)] = listed(document)
+    return field_type, nullable, values
+
+
 def issues(document: Any, **options: Any) -> list[ImportIssue]:
     return list(from_json_schema(document, source="test.json", **options).issues)
 
@@ -168,26 +182,69 @@ def test_a_description_with_only_blanks_is_no_description() -> None:
     assert one({"type": "string", "description": " \n\t "})[2] == ""
 
 
-def test_enum_values_are_added_to_the_description() -> None:
-    assert one({"type": "string", "enum": ["pending", "paid"]})[2] == "One of: pending, paid"
+@pytest.mark.parametrize(
+    ("prop", "expected"),
+    [
+        ({"type": "string", "enum": ["pending", "paid"]}, ("string", False, ["pending", "paid"])),
+        ({"enum": ["pending", "paid"]}, ("string", False, ["pending", "paid"])),
+        ({"type": "integer", "enum": [3, 1, 2]}, ("integer", False, [3, 1, 2])),
+        ({"enum": ["a", None, "a", "b"]}, ("string", True, ["a", "b"])),
+        ({"enum": [" a ", "", "x\ny"]}, ("string", False, [" a ", "", "x\ny"])),
+        ({"const": "EUR"}, ("string", False, ["EUR"])),
+        ({"const": 1}, ("integer", False, [1])),
+        ({"type": ["string", "null"], "enum": [None]}, ("string", True, None)),
+        ({"type": "string", "enum": []}, ("string", False, None)),
+        ({"type": "integer", "enum": list(range(25))}, ("integer", False, list(range(25)))),
+    ],
+)
+def test_the_values_of_an_enum_are_the_values_of_the_field(
+    prop: dict[str, Any], expected: tuple[str, bool, list[Any] | None]
+) -> None:
+    assert one_listed(prop) == expected
+    assert one(prop)[2] == ""
+
+
+def test_an_enum_keeps_its_own_description() -> None:
     prop = {"type": "string", "description": "Order status", "enum": ["pending", "paid"]}
-    assert one(prop)[2] == "Order status. One of: pending, paid"
-    prop["description"] = "Order status."
-    assert one(prop)[2] == "Order status. One of: pending, paid"
+    assert one(prop)[2] == "Order status"
 
 
-def test_enum_note_skips_null_and_repeats_and_shows_other_types() -> None:
-    prop = {"enum": ["a", "a", None, 2, True, {"k": 1}]}
-    assert one(prop)[2] == 'One of: a, 2, true, {"k": 1}'
+def test_an_optional_enum_keeps_its_values_under_a_description_of_its_own() -> None:
+    prop = {"description": "State", "anyOf": [{"enum": ["new", "done"]}, {"type": "null"}]}
+    assert one_listed(prop) == ("string", True, ["new", "done"])
+    assert one(prop)[2] == "State"
 
 
-def test_a_long_enum_is_cut_with_a_count() -> None:
-    prop = {"type": "integer", "enum": list(range(25))}
-    assert one(prop)[2] == "One of: 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, … (25 values)"
-
-
-def test_const_is_noted_like_an_enum_of_one() -> None:
-    assert one({"const": "EUR"})[2] == "Always: EUR"
+@pytest.mark.parametrize(
+    ("prop", "expected"),
+    [
+        ({"enum": ["a", "a", None, 2, True, {"k": 1}]}, ("json", 'One of: a, 2, true, {"k": 1}')),
+        ({"type": "string", "enum": ["a", 1]}, ("string", "One of: a, 1")),
+        ({"type": "integer", "enum": [1, True]}, ("integer", "One of: 1, true")),
+        ({"enum": [0.5, 1]}, ("float", "One of: 0.5, 1")),
+        ({"const": True}, ("boolean", "Always: true")),
+        (
+            {"type": "string", "format": "date", "enum": ["2024-01-01"]},
+            ("date", "One of: 2024-01-01"),
+        ),
+        (
+            {"type": "number", "enum": list(range(25)), "description": "Ratio."},
+            ("float", "Ratio. One of: 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, … (25 values)"),
+        ),
+        (
+            {"type": "number", "enum": [1], "description": "Ratio"},
+            ("float", "Ratio. One of: 1"),
+        ),
+    ],
+)
+def test_values_that_the_field_cannot_list_are_noted_in_its_description(
+    prop: dict[str, Any], expected: tuple[str, str]
+) -> None:
+    [field] = from_json_schema(
+        {"type": "object", "properties": {"value": prop}}, source="test.json"
+    ).schema.fields
+    assert (str(field.type), field.description) == expected
+    assert field.values is None
 
 
 # ------------------------------------------------------------------------- $ref
@@ -205,10 +262,10 @@ def test_local_references_are_resolved() -> None:
         "$defs": {"Status": {"type": "string", "enum": ["new", "done"]}},
         "definitions": {"When": {"type": "string", "format": "date-time"}},
     }
-    assert fields(document) == [
-        ("status", "string", False, "One of: new, done"),
-        ("created", "timestamp", False, ""),
-        ("copy", "timestamp", True, ""),
+    assert listed(document) == [
+        ("status", "string", False, ["new", "done"]),
+        ("created", "timestamp", False, None),
+        ("copy", "timestamp", True, None),
     ]
 
 
@@ -985,7 +1042,7 @@ def test_a_recursion_error_while_reading_is_an_ordinary_error(
         raise RecursionError
 
     monkeypatch.setattr(json, "dumps", too_deep)  # whatever the interpreter's own limit is
-    fails(record(value={"enum": ["a"]}), ErrorCode.INVALID_JSON_SCHEMA, "nested too deeply")
+    fails(record(value={"enum": [["a"]]}), ErrorCode.INVALID_JSON_SCHEMA, "nested too deeply")
 
 
 def test_a_document_nested_beyond_any_interpreter_limit_is_an_error_not_a_crash() -> None:

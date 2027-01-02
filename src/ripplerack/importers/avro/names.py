@@ -12,7 +12,8 @@ from dataclasses import dataclass
 from typing import Any
 
 from ripplerack.importers.avro.problems import invalid, unsupported
-from ripplerack.importers.common import child, describe, listing
+from ripplerack.importers.common import child, describe
+from ripplerack.text import listing
 
 _MAX_DEPTH = 32
 RECORDS = ("record", "error")

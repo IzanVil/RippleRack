@@ -6,8 +6,8 @@ fields:
   - {name: occurred_at, type: timestamp}
   - {name: local_at, type: timestamp}
   - {name: shipped_on, type: date, nullable: true}
-  - {name: status, type: string, description: 'One of: PENDING, PAID, REFUNDED, CANCELLED'}
-  - {name: previous_status, type: string, nullable: true, description: 'One of: PENDING, PAID, REFUNDED, CANCELLED'}
+  - {name: status, type: string, values: [PENDING, PAID, REFUNDED, CANCELLED]}
+  - {name: previous_status, type: string, values: [PENDING, PAID, REFUNDED, CANCELLED], nullable: true}
   - {name: priority, type: integer}
   - {name: amount, type: float, description: 'Total, in the order currency'}
   - {name: ratio, type: float}

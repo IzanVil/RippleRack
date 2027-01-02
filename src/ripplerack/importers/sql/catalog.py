@@ -5,6 +5,7 @@ A dump spreads one table over several statements: the ``CREATE TABLE`` has the c
 cannot be null. The catalog reads all the statements once and gathers what belongs to each table,
 whatever the order. A statement that would change the columns after they are created is refused,
 for the table that is imported, instead of giving a schema that is out of date without a word.
+So is one that would change the values of an enum, for the columns that use it.
 """
 
 from __future__ import annotations
@@ -15,12 +16,17 @@ from typing import Generic, TypeVar
 
 from sqlglot import exp
 
-from ripplerack.importers.common import ReadError, listing, one_line
-from ripplerack.importers.sql.column_types import NoEquivalentError
+from ripplerack.importers.common import ReadError, one_line
+from ripplerack.importers.sql.column_types import NoEquivalentError, values_of
 from ripplerack.importers.sql.problems import invalid, place, unsupported
+from ripplerack.text import listing
 
 V = TypeVar("V")
 _CREATE_TABLE = re.compile(r"\s*(?:OR\s+REPLACE\s+)?(?:[A-Z]+\s+){0,2}TABLE\b", re.IGNORECASE)
+_ALTER_VALUES = re.compile(
+    r"\s*TYPE\s+(?P<name>.+?)\s+(?:ADD|RENAME)\s+VALUE\b", re.IGNORECASE | re.DOTALL
+)
+_NAME_PART = re.compile(r'"((?:[^"]|"")+)"|([^\s".]+)')
 _SHOWN = 80  # how much of a statement a message quotes
 
 
@@ -67,13 +73,22 @@ class Table:
         return self.parts[-1]
 
 
+@dataclass
+class Enum:
+    """An enum the file creates, and whether another statement changes its values."""
+
+    name: str
+    values: list[str]
+    altered: bool = False
+
+
 class Catalog:
     """The tables and the enums of a file, and which table is the one to import."""
 
     def __init__(self, statements: list[exp.Expr], dialect: str | None) -> None:
         self._dialect = dialect
         self._tables: Names[Table] = Names()
-        self._enums: Names[list[str]] = Names()
+        self._enums: Names[Enum] = Names()
         for statement in statements:
             self._define(statement)
         for statement in statements:
@@ -85,7 +100,14 @@ class Catalog:
         if len(found) > 1:
             name = ".".join(parts)
             raise NoEquivalentError(f"several enums are called {name!r}; write it with its schema")
-        return found[0] if found else None
+        if not found:
+            return None
+        if found[0].altered:
+            raise NoEquivalentError(
+                f"ALTER TYPE changes the values of the enum {found[0].name!r}, and the import does "
+                "not apply ALTER statements: put the change in the CREATE TYPE"
+            )
+        return found[0].values
 
     def choose(self, select: str | None) -> Table:
         """The table to import: the one ``select`` names, or else the only one the file creates."""
@@ -147,14 +169,17 @@ class Catalog:
     def _add_enum(self, create: exp.Create) -> None:
         body = create.args.get("expression")
         if isinstance(body, exp.DataType) and body.this == exp.DType.ENUM:
-            self._enums.add(_qualified(create.this), [value.name for value in body.expressions])
+            parts = _qualified(create.this)
+            self._enums.add(parts, Enum(".".join(parts), values_of(body)))
 
     def _amend(self, statement: exp.Expr) -> None:
-        """Gather what a statement says about a table that another statement created."""
+        """Gather what a statement says about a table or an enum that another one created."""
         if isinstance(statement, exp.Comment):
             self._comment(statement)
         elif isinstance(statement, exp.Alter) and statement.args.get("kind") == "TABLE":
             self._alter(statement)
+        elif isinstance(statement, exp.Command) and statement.name.upper() == "ALTER":
+            self._alter_enum(statement.text("expression"))
 
     def _comment(self, statement: exp.Comment) -> None:
         column, text = statement.this, statement.args.get("expression")
@@ -175,6 +200,17 @@ class Catalog:
                 table.primary_key |= _key_columns(key)
             elif _changes_columns(action):
                 table.refused.append(self._refusal(table, statement, action))
+
+    def _alter_enum(self, what: str) -> None:
+        """Note the enum whose values an ``ALTER TYPE`` changes; the parser leaves it as text."""
+        found = _ALTER_VALUES.match(what)
+        if found is None:
+            return
+        parts = tuple(
+            quoted.replace('""', '"') or bare for quoted, bare in _NAME_PART.findall(found["name"])
+        )
+        for enum in self._enums.matches(parts):
+            enum.altered = True
 
     def _refusal(self, table: Table, statement: exp.Alter, action: exp.Expr) -> ReadError:
         added = "ADD COLUMN " if isinstance(action, exp.ColumnDef) else ""

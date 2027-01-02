@@ -23,4 +23,4 @@ fields:
   - {name: seen_at, type: timestamp, nullable: true}
   - {name: meta, type: json, nullable: true}
   - {name: tags, type: json, nullable: true}
-  - {name: feeling, type: string, description: 'How the customer felt. One of: sad, ok, happy'}
+  - {name: feeling, type: string, values: [sad, ok, happy], description: How the customer felt}

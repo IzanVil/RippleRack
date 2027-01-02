@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import PurePosixPath
 from typing import Any
 from urllib.parse import urlparse
@@ -15,7 +15,6 @@ from ripplerack.importers.common import (
     describe,
     name_schema,
     strip_suffixes,
-    with_note,
 )
 from ripplerack.importers.json_schema.field_types import (
     boolean_flag,
@@ -26,8 +25,9 @@ from ripplerack.importers.json_schema.field_types import (
     type_of,
 )
 from ripplerack.importers.json_schema.problems import invalid, unsupported
+from ripplerack.importers.json_schema.values import with_note
 from ripplerack.importers.json_schema.walker import Walker, members_of
-from ripplerack.models import FieldType, SchemaField
+from ripplerack.models import FieldType, FieldValue, SchemaField
 
 
 @dataclass(frozen=True)
@@ -37,6 +37,7 @@ class _Translated:
     type: FieldType
     nullable: bool
     description: str
+    values: list[FieldValue] | None = None
 
 
 class JsonSchemaReader(Walker):
@@ -93,6 +94,7 @@ class JsonSchemaReader(Walker):
         return SchemaField(
             name=name,
             type=translated.type,
+            values=translated.values,
             nullable=translated.nullable or name not in required_names,
             description=translated.description,
         )
@@ -160,7 +162,7 @@ class JsonSchemaReader(Walker):
                 )
 
     def _translate(self, schema: Any, pointer: str, depth: int) -> _Translated:
-        """What a property schema says about its field: type, null, description."""
+        """What a property schema says about its field: type, null, description, values."""
         if schema is True:  # accepts anything
             return _Translated(FieldType.JSON, False, "")
         flat = self._flatten(schema, pointer, depth, frozenset())
@@ -169,10 +171,15 @@ class JsonSchemaReader(Walker):
 
         if "type" not in flat and ("oneOf" in flat or "anyOf" in flat):
             union = self._union(flat, pointer, depth)
-            return _Translated(union.type, True, description or union.description)
+            return replace(union, description=description or union.description)
 
-        field_type, allows_null, note = type_of(flat, pointer)
-        return _Translated(field_type, nullable or allows_null, with_note(description, note))
+        typed = type_of(flat, pointer)
+        return _Translated(
+            typed.type,
+            nullable or typed.nullable,
+            with_note(description, typed.note),
+            typed.values,
+        )
 
     def _union(self, flat: dict[str, Any], pointer: str, depth: int) -> _Translated:
         """``oneOf``/``anyOf`` of one type and null: the usual way to write an optional value."""
@@ -184,7 +191,7 @@ class JsonSchemaReader(Walker):
         if len(others) == 1 and len(others) < len(alternatives):
             index, alternative = others[0]
             inner = self._translate(alternative, child(pointer, keyword, index), depth + 1)
-            return _Translated(inner.type, True, inner.description)
+            return replace(inner, nullable=True)
         raise unsupported(
             child(pointer, keyword),
             f"{keyword} with {len(alternatives)} alternatives has no equivalent type",

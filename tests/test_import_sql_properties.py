@@ -177,6 +177,9 @@ comment_text = st.text(alphabet="abcXYZ 019.,;:-_()/é\t\n", max_size=40)
 enum_values = distinct("v", 1, 14)
 
 
+Expected = tuple[str, str, bool, list[Any] | None, str]
+
+
 @dataclass(frozen=True)
 class Column:
     """A column and what the importer must make of it."""
@@ -186,23 +189,11 @@ class Column:
     constraint: str
     comment: str | None
     in_table_key: bool  # listed in a PRIMARY KEY (...) of the table
-    expected: tuple[str, str, bool, str]  # name, type, nullable, description
-
-
-def with_note(comment: str, note: str) -> str:
-    """The description of a column with a comment and the values of its enum."""
-    if not comment:
-        return note
-    return f"{comment}{' ' if comment.endswith(('.', '!', '?')) else '. '}{note}"
+    expected: Expected
 
 
 def one_line(text: str) -> str:
     return " ".join(text.split())
-
-
-def note_of(values: list[str]) -> str:
-    shown = ", ".join(values[:10])
-    return f"One of: {shown}" + (f", … ({len(values)} values)" if len(values) > 10 else "")
 
 
 @st.composite
@@ -219,18 +210,18 @@ def columns(draw: st.DrawFn, flavour: Flavour, name: str) -> Column:
     in_table_key = draw(st.booleans())
     comment = draw(st.none() | comment_text) if flavour.comments != "none" else None
     description = one_line(comment or "")
-    expected = (name, field_type, nullable and not in_table_key, description)
+    expected = (name, field_type, nullable and not in_table_key, None, description)
     return Column(name, sql_type, constraint, comment, in_table_key, expected)
 
 
 @st.composite
 def enum_columns(draw: st.DrawFn, name: str) -> Column:
-    """A MySQL column that is an enum, with the description its values give."""
+    """A MySQL column that is an enum, with the values it has to list."""
     values = draw(enum_values)
     comment = draw(st.none() | comment_text)
     sql_type = "enum(" + ", ".join(f"'{value}'" for value in values) + ")"
-    description = with_note(one_line(comment or ""), note_of(values))
-    return Column(name, sql_type, "NOT NULL", comment, False, (name, "string", False, description))
+    expected = (name, "string", False, values, one_line(comment or ""))
+    return Column(name, sql_type, "NOT NULL", comment, False, expected)
 
 
 @st.composite
@@ -280,9 +271,11 @@ def comment_statements(name: str, flavour: Flavour, cols: list[Column]) -> list[
     ]
 
 
-def fields_of(sql: str, flavour: Flavour, **options: Any) -> list[tuple[str, str, bool, str]]:
+def fields_of(sql: str, flavour: Flavour, **options: Any) -> list[Expected]:
     result = import_sql(sql, source="gen.sql", dialect=flavour.dialect, **options)
-    return [(f.name, str(f.type), f.nullable, f.description) for f in result.schema.fields]
+    return [
+        (f.name, str(f.type), f.nullable, f.values, f.description) for f in result.schema.fields
+    ]
 
 
 @settings(max_examples=400)
@@ -452,7 +445,7 @@ def mixed_tables(draw: st.DrawFn) -> tuple[Flavour, list[tuple[Column, bool]]]:
                 constraint,
                 None,
                 False,
-                (name, "json", nullable, ""),
+                (name, "json", nullable, None, ""),
             )
             result.append((column, True))
         else:

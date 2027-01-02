@@ -5,7 +5,7 @@ from __future__ import annotations
 from sqlglot import exp
 
 from ripplerack.importers.base import ImportResult, IssueCode, is_identifier
-from ripplerack.importers.common import Reader, ReadError, name_schema, one_line, with_note
+from ripplerack.importers.common import Reader, ReadError, name_schema, one_line
 from ripplerack.importers.sql.catalog import Catalog, Table, line_of
 from ripplerack.importers.sql.column_types import ColumnType, NoEquivalentError, column_type
 from ripplerack.importers.sql.parse import parse_statements, quiet
@@ -85,8 +85,9 @@ class SqlReader(Reader):
         return SchemaField(
             name=name,
             type=translated.type,
+            values=translated.values,
             nullable=_nullable(definition, constraints, table, self._dialect),
-            description=with_note(_description(name, constraints, table), translated.note),
+            description=_description(name, constraints, table),
         )
 
     def _translated(

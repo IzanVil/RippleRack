@@ -1,4 +1,4 @@
-"""What a property schema says about its field: the type, whether it allows null, the notes.
+"""What a property schema says about its field: the type, whether it allows null, the values.
 
 These functions read one property schema that has already been flattened (``$ref`` and
 ``allOf`` are gone) and know nothing about the rest of the document.
@@ -6,11 +6,13 @@ These functions read one property schema that has already been flattened (``$ref
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Any
 
-from ripplerack.importers.common import child, one_line, values_note
+from ripplerack.importers.common import child, closed_list, one_line
 from ripplerack.importers.json_schema.problems import invalid, unsupported
-from ripplerack.models import FieldType
+from ripplerack.importers.json_schema.values import allowed_by, note_of
+from ripplerack.models import FieldType, FieldValue
 
 _JSON_TYPES = frozenset({"string", "number", "integer", "boolean", "object", "array", "null"})
 _PLAIN_TYPES = {
@@ -21,9 +23,19 @@ _PLAIN_TYPES = {
 _STRING_FORMATS = {"date-time": FieldType.TIMESTAMP, "date": FieldType.DATE}
 
 
-def type_of(flat: dict[str, Any], pointer: str) -> tuple[FieldType, bool, str]:
-    """The field type of a flat schema, whether it allows null, and the note on its values."""
-    listed = listed_values(flat, pointer)
+@dataclass(frozen=True)
+class Typed:
+    """What the type of a flat schema and the values it allows say about the field."""
+
+    type: FieldType
+    nullable: bool
+    values: list[FieldValue] | None
+    note: str
+
+
+def type_of(flat: dict[str, Any], pointer: str) -> Typed:
+    """The type of the field, and the values it lists or, if it cannot, the note on them."""
+    allowed = allowed_by(flat, pointer)
     if "type" in flat:
         names = type_names(flat["type"], pointer)
         kinds = set(names) - {"null"}
@@ -42,23 +54,13 @@ def type_of(flat: dict[str, Any], pointer: str) -> tuple[FieldType, bool, str]:
             else _PLAIN_TYPES.get(kind, FieldType.JSON)
         )
         nullable = "null" in names
-    elif listed:
-        field_type, nullable = infer(listed[0], flat, pointer)
+    elif allowed:
+        field_type, nullable = infer(allowed.values, flat, pointer)
     else:
         field_type, nullable = FieldType.JSON, False
-    return field_type, nullable, values_note(*listed) if listed else ""
-
-
-def listed_values(flat: dict[str, Any], pointer: str) -> tuple[list[Any], str] | tuple[()]:
-    """The values ``enum`` or ``const`` allows, with the words that introduce them."""
-    if "enum" in flat:
-        values = flat["enum"]
-        if not isinstance(values, list):
-            raise invalid(child(pointer, "enum"), "enum must be a list")
-        return (values, "One of") if values else ()
-    if "const" in flat:
-        return ([flat["const"]], "Always")
-    return ()
+    values = closed_list(field_type, allowed.values) if allowed else None
+    note = note_of(allowed) if allowed and values is None else ""
+    return Typed(field_type, nullable, values, note)
 
 
 def infer(values: list[Any], flat: dict[str, Any], pointer: str) -> tuple[FieldType, bool]:

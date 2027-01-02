@@ -392,7 +392,7 @@ uv run ripplerack import examples/schemas/orders_v2.avsc --from avro --version 2
 ```
 
 A union with `null` becomes `nullable`, a logical type such as `timestamp-millis` becomes
-`timestamp`, an enum keeps its symbols in the description, and a file that defines several
+`timestamp`, the symbols of an enum become the `values` of the field, and a file that defines several
 records is told which to read with `--select`. A union of several types is an error, or with
 `--lenient` a `json` field and a warning. The [Avro guide](https://github.com/IzanVil/RippleRack/blob/main/docs/import-avro.md) has the rules and
 its [known limitations](https://github.com/IzanVil/RippleRack/blob/main/docs/import-avro.md#known-limitations).
@@ -404,8 +404,8 @@ uv run ripplerack import examples/schemas/orders_v2.sql --from sql --version 2.0
 ```
 
 A column is `nullable` unless it is `NOT NULL`, part of the primary key or a counter; a `DECIMAL`
-with no decimals is an `integer`; the comment of a column is its description, and an enum keeps
-its values there. A dump with many tables is told which to read with `--select`, and a file that
+with no decimals is an `integer`; the comment of a column is its description, and the values of an
+enum become its `values`. A dump with many tables is told which to read with `--select`, and a file that
 is not standard SQL which `--dialect` it is written in (`postgres`, `mysql`, `sqlite`,
 `snowflake`...). A type with no equivalent, such as a geometry, is an error, or with `--lenient`
 a `json` field and a warning. The [SQL guide](https://github.com/IzanVil/RippleRack/blob/main/docs/import-sql.md) has the rules and its
@@ -491,6 +491,7 @@ Each module has one job; the [concepts guide](https://github.com/IzanVil/RippleR
 | `flow.py` | Rates, load, latency, bottleneck and slowest path of the pipelines |
 | `simulate.py` | Capacity and failure simulation |
 | `display.py` | Rich tables and trees for the text output of the commands |
+| `text.py` | How a message quotes the names and values that come from a file |
 | `cli/` | Typer command line, one module per command: loads the input, calls the engine, prints the result |
 
 ## Development

@@ -15,7 +15,7 @@ A table has no version either, so the schema gets `--version`, or `1.0.0`.
 ## Known limitations
 
 A table is already close to a RippleRack schema: a list of columns, each with a type that may be
-null or not. But SQL says more than a schema file can hold. Six limits are worth knowing before
+null or not. But SQL says more than a schema file can hold. Five limits are worth knowing before
 you rely on the importer:
 
 1. **Numbers, sizes and bytes lose their exactness.** A `DECIMAL` or `NUMERIC` with decimals
@@ -25,18 +25,15 @@ you rely on the importer:
    text. A change of any of these is not detected.
 2. **Arrays and structures are mapped to `json`.** A `jsonb`, a `text[]` or a `STRUCT` is a
    single field and RippleRack does not look inside it. A change *inside* it is not detected.
-3. **Enum values are not modelled structurally.** The values are written into the field's
-   `description` (`One of: new, paid`). Adding or removing one is therefore seen as a change of
-   description, which is a *patch*, even though in practice it can break consumers that assume
-   a closed set of values.
-4. **One table per import.** A file can create many tables, and each import produces one
+3. **One table per import.** A file can create many tables, and each import produces one
    schema. A file that creates several needs [`--select`](#several-tables-in-one-file).
-5. **The columns are the ones `CREATE TABLE` gives.** An `ALTER TABLE` that adds, drops, renames
+4. **The columns are the ones `CREATE TABLE` gives.** An `ALTER TABLE` that adds, drops, renames
    or changes a column of the table that is imported is not applied, and the import fails
-   instead of giving a schema that is out of date. Only the primary key that an `ALTER TABLE`
+   instead of giving a schema that is out of date. So is an `ALTER TYPE` that adds or renames a
+   value of an enum that the table uses. Only the primary key that an `ALTER TABLE`
    adds is read. `UNIQUE`, `CHECK` and `FOREIGN KEY` constraints, `DEFAULT` values, indexes and
    the sizes of types say nothing about which fields exist, and are [left out](#the-rest-of-the-file).
-6. **The parser has its limits.** SQL is read with [sqlglot](https://github.com/tobymao/sqlglot),
+5. **The parser has its limits.** SQL is read with [sqlglot](https://github.com/tobymao/sqlglot),
    which knows many dialects but not every syntax: `PRIMARY KEY CLUSTERED` of T-SQL, the
    `bit varying` type of PostgreSQL or `COMMENT ON ... IS NULL` make it fail, and the import
    says where (`invalid_sql`). It is also forgiving: a statement it cannot read as a whole, such
@@ -157,7 +154,7 @@ name: order_events
 version: 1.0.0
 fields:
   - {name: id, type: integer}
-  - {name: kind, type: string, description: 'One of: created, paid, shipped'}
+  - {name: kind, type: string, values: [created, paid, shipped]}
   - {name: at, type: timestamp}
   - {name: detail, type: json, nullable: true}
 ```
@@ -199,68 +196,69 @@ The columns of the table become the fields of the schema, in the order of the fi
 shows how one column is read. The dialect is the first column and the definition of the column,
 the part that follows its name, the second; the rest is the field that comes out.
 
-| dialect | column | `type` | `nullable` | `description` |
-|---------|--------|--------|------------|---------------|
-| `postgres` | `bigint` | `integer` | `true` | — |
-| `postgres` | `bigint NOT NULL` | `integer` | `false` | — |
-| `postgres` | `integer NULL` | `integer` | `true` | — |
-| `postgres` | `smallint DEFAULT 0` | `integer` | `true` | — |
-| `postgres` | `integer NOT NULL DEFAULT 0` | `integer` | `false` | — |
-| `postgres` | `integer PRIMARY KEY` | `integer` | `false` | — |
-| `postgres` | `bigserial` | `integer` | `false` | — |
-| `postgres` | `integer GENERATED ALWAYS AS IDENTITY` | `integer` | `false` | — |
-| `postgres` | `numeric(12)` | `integer` | `true` | — |
-| `postgres` | `numeric(12, 0)` | `integer` | `true` | — |
-| `postgres` | `numeric(12, 2)` | `float` | `true` | — |
-| `postgres` | `numeric` | `float` | `true` | — |
-| `postgres` | `double precision` | `float` | `true` | — |
-| `postgres` | `money` | `float` | `true` | — |
-| `postgres` | `boolean` | `boolean` | `true` | — |
-| `postgres` | `bit(1)` | `boolean` | `true` | — |
-| `postgres` | `bit(8)` | `string` | `true` | — |
-| `postgres` | `character varying(255)` | `string` | `true` | — |
-| `postgres` | `text` | `string` | `true` | — |
-| `postgres` | `citext` | `string` | `true` | — |
-| `postgres` | `uuid` | `string` | `true` | — |
-| `postgres` | `bytea` | `string` | `true` | — |
-| `postgres` | `time` | `string` | `true` | — |
-| `postgres` | `interval` | `string` | `true` | — |
-| `postgres` | `inet` | `string` | `true` | — |
-| `postgres` | `date` | `date` | `true` | — |
-| `postgres` | `timestamp without time zone` | `timestamp` | `true` | — |
-| `postgres` | `timestamp with time zone` | `timestamp` | `true` | — |
-| `postgres` | `jsonb` | `json` | `true` | — |
-| `postgres` | `text[]` | `json` | `true` | — |
-| `mysql` | `tinyint(1)` | `boolean` | `true` | — |
-| `mysql` | `tinyint` | `integer` | `true` | — |
-| `mysql` | `bigint unsigned NOT NULL AUTO_INCREMENT` | `integer` | `false` | — |
-| `mysql` | `decimal(10) unsigned` | `integer` | `true` | — |
-| `mysql` | `float(7, 3)` | `float` | `true` | — |
-| `mysql` | `mediumtext` | `string` | `true` | — |
-| `mysql` | `datetime` | `timestamp` | `true` | — |
-| `mysql` | `json` | `json` | `true` | — |
-| `mysql` | `int COMMENT 'Primary key'` | `integer` | `true` | `Primary key` |
-| `mysql` | `enum('new', 'paid') NOT NULL` | `string` | `false` | `One of: new, paid` |
-| `mysql` | `enum('new', 'paid') COMMENT 'State'` | `string` | `true` | `State. One of: new, paid` |
-| `mysql` | `set('x', 'y')` | `string` | `true` | — |
-| `sqlite` | `INTEGER PRIMARY KEY AUTOINCREMENT` | `integer` | `false` | — |
-| `sqlite` | `REAL` | `float` | `true` | — |
-| `sqlite` | `BLOB` | `string` | `true` | — |
-| `tsql` | `bit` | `boolean` | `true` | — |
-| `tsql` | `uniqueidentifier NOT NULL` | `string` | `false` | — |
-| `tsql` | `datetimeoffset` | `timestamp` | `true` | — |
-| `bigquery` | `INT64` | `integer` | `true` | — |
-| `bigquery` | `NUMERIC` | `float` | `true` | — |
-| `bigquery` | `ARRAY<STRING>` | `json` | `true` | — |
-| `bigquery` | `STRUCT<a INT64>` | `json` | `true` | — |
-| `snowflake` | `NUMBER(38, 0)` | `integer` | `true` | — |
-| `snowflake` | `NUMBER(10, 2)` | `float` | `true` | — |
-| `snowflake` | `VARIANT` | `json` | `true` | — |
-| `snowflake` | `TIMESTAMP_NTZ` | `timestamp` | `true` | — |
-| `snowflake` | `STRING COMMENT 'a string'` | `string` | `true` | `a string` |
-| `clickhouse` | `UInt64` | `integer` | `false` | — |
-| `clickhouse` | `Nullable(String)` | `string` | `true` | — |
-| `clickhouse` | `LowCardinality(Nullable(String))` | `string` | `true` | — |
+| dialect | column | `type` | `nullable` | `values` | `description` |
+|---------|--------|--------|------------|----------|---------------|
+| `postgres` | `bigint` | `integer` | `true` | — | — |
+| `postgres` | `bigint NOT NULL` | `integer` | `false` | — | — |
+| `postgres` | `integer NULL` | `integer` | `true` | — | — |
+| `postgres` | `smallint DEFAULT 0` | `integer` | `true` | — | — |
+| `postgres` | `integer NOT NULL DEFAULT 0` | `integer` | `false` | — | — |
+| `postgres` | `integer PRIMARY KEY` | `integer` | `false` | — | — |
+| `postgres` | `bigserial` | `integer` | `false` | — | — |
+| `postgres` | `integer GENERATED ALWAYS AS IDENTITY` | `integer` | `false` | — | — |
+| `postgres` | `numeric(12)` | `integer` | `true` | — | — |
+| `postgres` | `numeric(12, 0)` | `integer` | `true` | — | — |
+| `postgres` | `numeric(12, 2)` | `float` | `true` | — | — |
+| `postgres` | `numeric` | `float` | `true` | — | — |
+| `postgres` | `double precision` | `float` | `true` | — | — |
+| `postgres` | `money` | `float` | `true` | — | — |
+| `postgres` | `boolean` | `boolean` | `true` | — | — |
+| `postgres` | `bit(1)` | `boolean` | `true` | — | — |
+| `postgres` | `bit(8)` | `string` | `true` | — | — |
+| `postgres` | `character varying(255)` | `string` | `true` | — | — |
+| `postgres` | `text` | `string` | `true` | — | — |
+| `postgres` | `citext` | `string` | `true` | — | — |
+| `postgres` | `uuid` | `string` | `true` | — | — |
+| `postgres` | `bytea` | `string` | `true` | — | — |
+| `postgres` | `time` | `string` | `true` | — | — |
+| `postgres` | `interval` | `string` | `true` | — | — |
+| `postgres` | `inet` | `string` | `true` | — | — |
+| `postgres` | `date` | `date` | `true` | — | — |
+| `postgres` | `timestamp without time zone` | `timestamp` | `true` | — | — |
+| `postgres` | `timestamp with time zone` | `timestamp` | `true` | — | — |
+| `postgres` | `jsonb` | `json` | `true` | — | — |
+| `postgres` | `text[]` | `json` | `true` | — | — |
+| `mysql` | `tinyint(1)` | `boolean` | `true` | — | — |
+| `mysql` | `tinyint` | `integer` | `true` | — | — |
+| `mysql` | `bigint unsigned NOT NULL AUTO_INCREMENT` | `integer` | `false` | — | — |
+| `mysql` | `decimal(10) unsigned` | `integer` | `true` | — | — |
+| `mysql` | `float(7, 3)` | `float` | `true` | — | — |
+| `mysql` | `mediumtext` | `string` | `true` | — | — |
+| `mysql` | `datetime` | `timestamp` | `true` | — | — |
+| `mysql` | `json` | `json` | `true` | — | — |
+| `mysql` | `int COMMENT 'Primary key'` | `integer` | `true` | — | `Primary key` |
+| `mysql` | `enum('new', 'paid') NOT NULL` | `string` | `false` | `["new", "paid"]` | — |
+| `mysql` | `enum('new', 'paid') COMMENT 'State'` | `string` | `true` | `["new", "paid"]` | `State` |
+| `mysql` | `set('x', 'y')` | `string` | `true` | — | — |
+| `sqlite` | `INTEGER PRIMARY KEY AUTOINCREMENT` | `integer` | `false` | — | — |
+| `sqlite` | `REAL` | `float` | `true` | — | — |
+| `sqlite` | `BLOB` | `string` | `true` | — | — |
+| `tsql` | `bit` | `boolean` | `true` | — | — |
+| `tsql` | `uniqueidentifier NOT NULL` | `string` | `false` | — | — |
+| `tsql` | `datetimeoffset` | `timestamp` | `true` | — | — |
+| `bigquery` | `INT64` | `integer` | `true` | — | — |
+| `bigquery` | `NUMERIC` | `float` | `true` | — | — |
+| `bigquery` | `ARRAY<STRING>` | `json` | `true` | — | — |
+| `bigquery` | `STRUCT<a INT64>` | `json` | `true` | — | — |
+| `snowflake` | `NUMBER(38, 0)` | `integer` | `true` | — | — |
+| `snowflake` | `NUMBER(10, 2)` | `float` | `true` | — | — |
+| `snowflake` | `VARIANT` | `json` | `true` | — | — |
+| `snowflake` | `TIMESTAMP_NTZ` | `timestamp` | `true` | — | — |
+| `snowflake` | `STRING COMMENT 'a string'` | `string` | `true` | — | `a string` |
+| `clickhouse` | `UInt64` | `integer` | `false` | — | — |
+| `clickhouse` | `Nullable(String)` | `string` | `true` | — | — |
+| `clickhouse` | `LowCardinality(Nullable(String))` | `string` | `true` | — | — |
+| `clickhouse` | `Enum8('new' = 1, 'paid' = 2)` | `string` | `false` | `["new", "paid"]` | — |
 
 In words:
 
@@ -279,13 +277,13 @@ In words:
   are `string`.
   A `date` is `date`, and a `timestamp` or a `datetime`, with or without a time zone, is
   `timestamp`. `json`, `jsonb`, `variant`, `object`, `struct`, `map` and every array are `json`.
-  There are 88 plain types besides those that depend on their parameters; a test fails when the
+  There are 86 plain types besides those that depend on their parameters; a test fails when the
   parser learns one that is not decided.
 * **Enums.** An `enum('a', 'b')` in the column, and a type that the file creates with
   `CREATE TYPE ... AS ENUM` and a column uses (before or after the table), are `string` with
-  their values in the description: up to ten, then a count
-  (`One of: v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, … (14 values)`). The values come after the
-  comment of the column.
+  their values as the [`values`](yaml-format.md#schema-fields) of the field, every one of them and
+  in order. So are the `Enum8` and `Enum16` of ClickHouse, without their numbers. A `set` lists
+  none, as a row may hold several of its values at once.
 * **Descriptions.** The comment of a column is its description, with whitespace reduced to single
   spaces so that it fits on one line. It is the `COMMENT '...'` of the column (MySQL, Snowflake)
   or a `COMMENT ON COLUMN table.column IS '...'` anywhere in the file (PostgreSQL). The comment of
@@ -337,6 +335,8 @@ table and leaves out the rest without a word:
   the parser leaves as plain text.
 * **Refused**: an `ALTER TABLE` of the imported table that adds, drops, renames or changes a
   column, or its null-ness. It is listed with its line; one of another table is of no concern.
+  An `ALTER TYPE ... ADD VALUE` or `RENAME VALUE` is refused too, for the columns that use the
+  enum; with `--lenient` they are `json` fields with a warning.
 
 ```text
 error: t.sql: cannot import this SQL file:
